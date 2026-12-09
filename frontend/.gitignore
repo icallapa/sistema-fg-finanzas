@@ -1,0 +1,9 @@
+node_modules
+dist
+.quasar
+*.log
+npm-debug.log*
+.env.local
+.env.*.local
+.DS_Store
+thumbs.db
