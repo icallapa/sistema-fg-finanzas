@@ -56,6 +56,18 @@ export class PublicConfigurationResponseDto {
   enableEmailOtp: boolean;
 
   @Expose()
+  @ApiPropertyOptional({ example: 15 })
+  sessionInactivityMinutes?: number;
+
+  @Expose()
+  @ApiPropertyOptional({ example: 8 })
+  passwordMinLength?: number;
+
+  @Expose()
+  @ApiPropertyOptional({ example: true })
+  passwordRequireComplexity?: boolean;
+
+  @Expose()
   @ApiProperty({
     description: 'Mapa clave-valor de todos los parámetros públicos activos',
     example: { 'corp.name': 'Finanza Group S.R.L.', 'ui.primary_color': '#1976D2' },

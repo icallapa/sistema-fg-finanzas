@@ -22,8 +22,11 @@ import { UsersService } from '../services/users.service';
 import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { AssignRolesDto } from '../dtos/assign-roles.dto';
+import { AssignBranchesDto } from '../dtos/assign-branches.dto';
 import { UpdateStatusDto } from '../dtos/update-status.dto';
+import { UnlockUserDto } from '../dtos/unlock-user.dto';
 import { UserResponseDto } from '../dtos/user-response.dto';
+import type { UserStatusHistory } from '../entities/user-status-history.entity';
 import { EnableForcePasswordChangeDto } from '../dtos/enable-force-password-change.dto';
 import { PaginationDto } from '../../../../common/dtos/pagination.dto';
 import { PaginatedResponseDto } from '../../../../common/dtos/paginated-response.dto';
@@ -129,6 +132,33 @@ export class UsersController {
     return this.usersService.updateStatus(id, updateStatusDto, user.sub, user.email);
   }
 
+  @Patch(':id/unlock')
+  @RequirePermissions('usuarios:update')
+  @ApiOperation({ summary: 'Desbloquear cuenta de usuario bloqueada por intentos fallidos' })
+  @ApiResponse({
+    status: 200,
+    description: 'Usuario desbloqueado correctamente',
+    type: UserResponseDto,
+  })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  async unlockUser(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UnlockUserDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<UserResponseDto> {
+    return this.usersService.unlockUser(id, dto.reason, user.sub, user.email);
+  }
+
+  @Get(':id/status-history')
+  @RequirePermissions('usuarios:view')
+  @ApiOperation({ summary: 'Consultar historial de cambios de estado y bloqueos del usuario' })
+  @ApiResponse({ status: 200, description: 'Historial de cambios de estado' })
+  async getStatusHistory(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<UserStatusHistory[]> {
+    return this.usersService.getStatusHistory(id);
+  }
+
   @Post(':id/roles')
   @RequirePermissions('usuarios:manage_roles')
   @ApiOperation({ summary: 'Assign roles to user' })
@@ -144,6 +174,22 @@ export class UsersController {
     @CurrentUser() user: JwtPayload,
   ): Promise<UserResponseDto> {
     return this.usersService.assignRoles(id, assignRolesDto, user.sub, user.email);
+  }
+
+  @Post(':id/branches')
+  @RequirePermissions('usuarios:update')
+  @ApiOperation({ summary: 'Asignar agencias autorizadas para consulta y reportes al usuario' })
+  @ApiResponse({
+    status: 200,
+    description: 'Agencias autorizadas actualizadas',
+    type: UserResponseDto,
+  })
+  async assignBranches(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() assignBranchesDto: AssignBranchesDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<UserResponseDto> {
+    return this.usersService.assignBranches(id, assignBranchesDto, user.sub, user.email);
   }
 
   @Patch(':id/force-password-change')

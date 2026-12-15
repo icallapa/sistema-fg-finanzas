@@ -1,6 +1,8 @@
-﻿import type { RouteRecordRaw } from 'vue-router';
+import type { RouteRecordRaw } from 'vue-router';
 import { authRoutes, adminRoutes } from '@/modules/authentication/routes';
 import { administrationRoutes } from '@/modules/administration/routes';
+import { accountingRoutes } from '@/modules/accounting/routes';
+import { cashRoutes } from '@/modules/cash/routes';
 
 /**
  * Definición de rutas con lazy loading por módulo.
@@ -21,6 +23,12 @@ const routes: RouteRecordRaw[] = [
       
       // Integración de rutas del módulo authentication
       ...adminRoutes,
+
+      // Integración de rutas del módulo contabilidad
+      ...accountingRoutes,
+
+      // Integración de rutas del módulo cajas
+      ...cashRoutes,
     ],
   },
 

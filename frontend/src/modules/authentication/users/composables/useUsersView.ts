@@ -14,7 +14,9 @@ export function useUsersView() {
     deleteUser,
     toggleStatus,
     assignRolesToUser,
-    forcePasswordChange
+    assignBranchesToUser,
+    forcePasswordChange,
+    unlockUser
   } = useUsers();
 
   const {
@@ -29,6 +31,7 @@ export function useUsersView() {
     passwordRules,
     confirmPasswordRules,
     nameRules,
+    allowedIpRules,
     openCreate,
     openEdit,
     save,
@@ -38,6 +41,8 @@ export function useUsersView() {
 
   const assignRolesDialogOpen = ref(false);
   const assignRolesLoading = ref(false);
+  const assignBranchesDialogOpen = ref(false);
+  const assignBranchesLoading = ref(false);
   const selectedUser = ref<User | null>(null);
   const detailsDialogOpen = ref(false);
 
@@ -107,6 +112,11 @@ export function useUsersView() {
     assignRolesDialogOpen.value = true;
   }
 
+  function onOpenAssignBranches(user: User): void {
+    selectedUser.value = user;
+    assignBranchesDialogOpen.value = true;
+  }
+
   async function handleAssignRoles(roleIds: string[]): Promise<void> {
     if (!selectedUser.value) return;
     assignRolesLoading.value = true;
@@ -115,6 +125,16 @@ export function useUsersView() {
       assignRolesDialogOpen.value = false;
     }
     assignRolesLoading.value = false;
+  }
+
+  async function handleAssignBranches(branchIds: string[]): Promise<void> {
+    if (!selectedUser.value) return;
+    assignBranchesLoading.value = true;
+    const success = await assignBranchesToUser(selectedUser.value.id, branchIds);
+    if (success) {
+      assignBranchesDialogOpen.value = false;
+    }
+    assignBranchesLoading.value = false;
   }
 
   async function onSaveUser(): Promise<void> {
@@ -147,10 +167,13 @@ export function useUsersView() {
     passwordRules,
     confirmPasswordRules,
     nameRules,
+    allowedIpRules,
     
     // View state
     assignRolesDialogOpen,
     assignRolesLoading,
+    assignBranchesDialogOpen,
+    assignBranchesLoading,
     selectedUser,
     detailsDialogOpen,
     exportPdfLoading,
@@ -160,6 +183,7 @@ export function useUsersView() {
     deleteUser,
     toggleStatus,
     forcePasswordChange,
+    unlockUser,
     exportPdf,
     exportExcel,
     onPageChange,
@@ -167,7 +191,9 @@ export function useUsersView() {
     onAdd,
     onEditUser,
     onOpenAssignRoles,
+    onOpenAssignBranches,
     handleAssignRoles,
+    handleAssignBranches,
     onSaveUser,
     onAvatarSelected,
     closeDialog

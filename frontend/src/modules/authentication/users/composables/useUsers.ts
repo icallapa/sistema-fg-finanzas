@@ -1,4 +1,4 @@
-﻿import { ref } from 'vue';
+import { ref } from 'vue';
 import type { User, PaginationParams, PaginatedResponse } from '@/models';
 import { createDefaultPagination } from '@/models';
 import { userService } from '../services/user.service';
@@ -68,10 +68,34 @@ export function useUsers() {
     }
   }
 
+  async function assignBranchesToUser(id: string, branchIds: string[]): Promise<boolean> {
+    try {
+      await userService.assignBranches(id, branchIds);
+      notifySuccess('Agencias autorizadas actualizadas correctamente');
+      await loadUsers();
+      return true;
+    } catch (error: unknown) {
+      handleError(error);
+      return false;
+    }
+  }
+
   async function forcePasswordChange(id: string, tempPassword: string): Promise<boolean> {
     try {
       await userService.forcePasswordChange(id, tempPassword);
-      notifySuccess('Contraseña temporal asginada y se requirió cambio de contraseña');
+      notifySuccess('Contraseña temporal asignada y se requirió cambio de contraseña');
+      await loadUsers();
+      return true;
+    } catch (error: unknown) {
+      handleError(error);
+      return false;
+    }
+  }
+
+  async function unlockUser(id: string, reason?: string): Promise<boolean> {
+    try {
+      await userService.unlockUser(id, reason);
+      notifySuccess('Cuenta de usuario desbloqueada correctamente');
       await loadUsers();
       return true;
     } catch (error: unknown) {
@@ -89,6 +113,8 @@ export function useUsers() {
     deleteUser,
     toggleStatus,
     assignRolesToUser,
+    assignBranchesToUser,
     forcePasswordChange,
+    unlockUser,
   };
 }

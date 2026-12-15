@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import BaseInput from '@/components/base/BaseInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
 import { useFilterSelect } from '@/composables/useFilterSelect';
@@ -29,7 +29,11 @@ const textModel = computed<string>({
     emit('update:modelValue', val === null ? '' : String(val)),
 });
 
-const inputType = computed<'text' | 'email' | 'number'>(() => {
+const isSecret = computed(() => Boolean(props.item.metadata?.isSecret));
+const showSecret = ref(false);
+
+const inputType = computed<'text' | 'email' | 'number' | 'password'>(() => {
+  if (isSecret.value) return showSecret.value ? 'text' : 'password';
   if (props.item.valueType === 'EMAIL') return 'email';
   if (props.item.valueType === 'NUMBER') return 'number';
   return 'text';
@@ -178,14 +182,22 @@ const { filteredOptions: filteredSelectOptions, filterFn: filterSelectOptions } 
       :placeholder="item.metadata?.placeholder || '{ }'"
     />
 
-    <!-- STRING / EMAIL / NUMBER INPUT -->
+    <!-- STRING / EMAIL / NUMBER / SECRET INPUT -->
     <BaseInput
       v-else
       v-model="textModel"
       :type="inputType"
       :disable="isDisabled"
       :placeholder="item.metadata?.placeholder || ''"
-    />
+    >
+      <template v-if="isSecret" #append>
+        <q-icon
+          :name="showSecret ? 'visibility_off' : 'visibility'"
+          class="cursor-pointer"
+          @click="showSecret = !showSecret"
+        />
+      </template>
+    </BaseInput>
   </div>
 </template>
 

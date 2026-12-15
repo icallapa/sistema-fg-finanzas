@@ -17,7 +17,7 @@ export interface ConfigurationSelectOption {
   value: string;
 }
 
-export type ConfigurationCategory = 'GENERAL' | 'APPEARANCE' | 'SECURITY';
+export type ConfigurationCategory = 'GENERAL' | 'APPEARANCE' | 'SECURITY' | 'MAIL';
 
 export interface ConfigurationMetadata {
   exclusiveGroup?: string;
@@ -26,6 +26,7 @@ export interface ConfigurationMetadata {
   placeholder?: string;
   icon?: string;
   color?: string;
+  isSecret?: boolean;
   options?: ConfigurationSelectOption[];
 }
 
@@ -72,6 +73,9 @@ export interface PublicConfigurationDto {
   enableTwoFactor: boolean;
   enableQrAuth: boolean;
   enableEmailOtp: boolean;
+  sessionInactivityMinutes?: number;
+  passwordMinLength?: number;
+  passwordRequireComplexity?: boolean;
   params: Record<string, string | null>;
 }
 
@@ -89,6 +93,9 @@ export interface PublicConfiguration {
   enableTwoFactor: boolean;
   enableQrAuth: boolean;
   enableEmailOtp: boolean;
+  sessionInactivityMinutes: number;
+  passwordMinLength: number;
+  passwordRequireComplexity: boolean;
   params: Record<string, string | null>;
 }
 

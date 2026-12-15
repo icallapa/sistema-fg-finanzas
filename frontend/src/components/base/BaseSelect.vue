@@ -2,7 +2,7 @@
 /**
  * BaseSelect — Wrapper base optimizado para búsqueda y filtrado.
  */
-import { computed } from 'vue';
+import { computed, getCurrentInstance } from 'vue';
 
 defineOptions({
   inheritAttrs: false
@@ -27,8 +27,14 @@ const value = computed({
   set: (val) => emit('update:modelValue', val),
 });
 
-const onFilter = (val: string, update: any, abort: any) => {
-  emit('filter', val, update, abort);
+const instance = getCurrentInstance();
+
+const onFilter = (val: string, update: (fn: () => void) => void, abort: () => void) => {
+  if (instance?.vnode.props?.onFilter) {
+    emit('filter', val, update, abort);
+  } else {
+    update(() => {});
+  }
 };
 </script>
 

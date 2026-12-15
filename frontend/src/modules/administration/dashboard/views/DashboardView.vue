@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 /**
  * Dashboard — Página principal tras login.
  */
@@ -33,7 +33,7 @@ const { userRoles, userPermissions } = useAuthPermissions();
                 </div>
               </div>
               <q-avatar
-                color="blue-1"
+                color="teal-1"
                 text-color="primary"
                 icon="badge"
                 size="48px"

@@ -51,6 +51,13 @@ class ConfigurationService extends BaseService<
     const response = await apiClient.patch<ConfigurationDto[]>(`${this.basePath}/bulk`, payload);
     return mapConfigurationList(response.data);
   }
+
+  async sendTestMail(toEmail: string): Promise<{ message: string }> {
+    const response = await apiClient.post<{ message: string }>(`${this.basePath}/test-mail`, {
+      toEmail,
+    });
+    return response.data;
+  }
 }
 
 export const configurationService = new ConfigurationService();

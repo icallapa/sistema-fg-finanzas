@@ -1,5 +1,7 @@
-import { IsEmail, IsString, IsNotEmpty, MinLength, IsOptional, MaxLength, Matches, registerDecorator, ValidationOptions, IsUUID } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEmail, IsString, IsNotEmpty, MinLength, IsOptional, MaxLength, Matches, registerDecorator, ValidationOptions, IsUUID, IsIP, IsIn, IsNumber, Min, IsDateString } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import type { UserType } from '../entities/user.entity';
 
 /** 2 MB en bytes (base64 ~33% overhead ya incluido en el string) */
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
@@ -77,4 +79,94 @@ export class CreateUserDto {
   @IsString()
   @IsAvatarSize()
   avatarUrl?: string;
+
+  @ApiPropertyOptional({
+    example: '192.168.1.50',
+    description: 'Dirección IP autorizada del equipo desde el cual se conectará el usuario (IPv4 o IPv6)',
+    nullable: true,
+  })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => {
+    if (typeof value !== 'string') return value;
+    const trimmed = value.trim();
+    return trimmed === '' ? null : trimmed;
+  })
+  @IsIP(undefined, { message: 'Debe ser una dirección IP válida (IPv4 o IPv6)' })
+  allowedIp?: string | null;
+
+  @ApiPropertyOptional({ example: 'USR01', description: 'Código alfanumérico interno del usuario' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim().toUpperCase() : value,
+  )
+  @IsString()
+  @MaxLength(20)
+  code?: string | null;
+
+  @ApiPropertyOptional({ example: '1990-05-15' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsDateString()
+  birthDate?: string | null;
+
+  @ApiPropertyOptional({ example: 'Av. San Martín #450' })
+  @IsOptional()
+  @IsString()
+  address?: string | null;
+
+  @ApiPropertyOptional({ example: '70012345' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  phone?: string | null;
+
+  @ApiPropertyOptional({ example: '104' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20)
+  internalPhone?: string | null;
+
+  @ApiPropertyOptional({
+    enum: ['ADMIN', 'SUPERVISOR', 'OPERATOR', 'CASHIER', 'AUDITOR'],
+    example: 'OPERATOR',
+  })
+  @IsOptional()
+  @IsIn(['ADMIN', 'SUPERVISOR', 'OPERATOR', 'CASHIER', 'AUDITOR'])
+  userType?: UserType;
+
+  @ApiPropertyOptional({ description: 'ID de la agencia principal del usuario' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) => (value === '' ? null : value))
+  @IsUUID('all')
+  branchId?: string | null;
+
+  @ApiPropertyOptional({ example: 'CAJA-01', description: 'Número de caja asignado' })
+  @IsOptional()
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' && value.trim() === '' ? null : typeof value === 'string' ? value.trim() : value,
+  )
+  @IsString()
+  @MaxLength(20)
+  cashRegisterNumber?: string | null;
+
+  @ApiPropertyOptional({ example: 50000, description: 'Límite de depósitos' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  depositLimit?: number;
+
+  @ApiPropertyOptional({ example: 25000, description: 'Límite de retiros' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  withdrawalLimit?: number;
+
+  @ApiPropertyOptional({ example: 100000, description: 'Monto máximo de autorización como supervisor' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  maxApprovalAmount?: number;
 }

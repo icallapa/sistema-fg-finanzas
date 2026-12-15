@@ -25,6 +25,8 @@ import { CreateConfigurationDto } from '../../application/dtos/create-configurat
 import { UpdateConfigurationDto } from '../../application/dtos/update-configuration.dto';
 import { BulkUpdateConfigurationDto } from '../../application/dtos/bulk-update-configuration.dto';
 import { ConfigurationQueryDto } from '../../application/dtos/configuration-query.dto';
+import { TestMailDto } from '../../application/dtos/test-mail.dto';
+import { MailService } from '../../../auth/services/mail.service';
 import { JwtAuthGuard } from '../../../auth/guards/jwt-auth.guard';
 import { PermissionsGuard } from '../../../auth/guards/permissions.guard';
 import { RequirePermissions } from '../../../../../common/decorators/require-permissions.decorator';
@@ -35,7 +37,10 @@ import type { JwtPayload } from '../../../auth/services/auth.service';
 @ApiTags('Configurations')
 @Controller('configurations')
 export class ConfigurationsController {
-  constructor(private readonly configurationsService: ConfigurationsService) {}
+  constructor(
+    private readonly configurationsService: ConfigurationsService,
+    private readonly mailService: MailService,
+  ) {}
 
   @Get('public')
   @SkipForcePasswordCheck()
@@ -66,6 +71,18 @@ export class ConfigurationsController {
     @CurrentUser() user: JwtPayload,
   ): Promise<ConfigurationResponseDto> {
     return this.configurationsService.create(dto, user.sub, user.email);
+  }
+
+  @Post('test-mail')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('configuracion:update')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Enviar un correo de prueba con la configuración SMTP actual' })
+  @ApiResponse({ status: 200, description: 'Correo de prueba enviado correctamente' })
+  async sendTestMail(@Body() dto: TestMailDto): Promise<{ message: string }> {
+    await this.mailService.sendTestEmail(dto.toEmail);
+    return { message: `Correo de prueba enviado correctamente a ${dto.toEmail}` };
   }
 
   @Patch('bulk')

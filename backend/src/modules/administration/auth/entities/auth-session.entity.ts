@@ -19,6 +19,9 @@ export class AuthSession extends BaseAuditEntity {
   @Column({ type: 'timestamptz' })
   expiresAt: Date;
 
+  @Column({ name: 'last_activity_at', type: 'timestamptz', default: () => 'NOW()' })
+  lastActivityAt: Date;
+
   @Column({ type: 'boolean', default: false })
   isRevoked: boolean;
 

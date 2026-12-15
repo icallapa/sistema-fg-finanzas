@@ -15,6 +15,11 @@ import { MenusModule } from './modules/administration/menus/menus.module';
 import { AuditModule } from './modules/administration/audit/audit.module';
 import { ForcePasswordGuard } from './modules/administration/auth/guards/force-password.guard';
 import { ConfigurationsModule } from './modules/administration/configurations/configurations.module';
+import { BranchesModule } from './modules/administration/branches/branches.module';
+import { AuthorizationsModule } from './modules/administration/authorizations/authorizations.module';
+import { HolidaysModule } from './modules/administration/holidays/holidays.module';
+import { AccountingModule } from './modules/accounting/accounting.module';
+import { CashModule } from './modules/cash/cash.module';
 import { ReportsModule } from './modules/reports/reports.module';
 
 import { EventEmitterModule } from '@nestjs/event-emitter';
@@ -57,6 +62,11 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
     MenusModule,
     AuditModule,
     ConfigurationsModule,
+    BranchesModule,
+    AuthorizationsModule,
+    HolidaysModule,
+    AccountingModule,
+    CashModule,
     ReportsModule,
   ],
   controllers: [],

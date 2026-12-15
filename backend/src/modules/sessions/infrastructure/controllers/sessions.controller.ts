@@ -3,6 +3,7 @@ import {
   Get,
   Post,
   Param,
+  Query,
   ParseUUIDPipe,
   UseGuards,
   HttpCode,
@@ -16,7 +17,12 @@ import {
 } from '@nestjs/swagger';
 import { SessionsService } from '../../application/services/sessions.service';
 import { SessionResponseDto } from '../../application/dtos/session-response.dto';
+import { AdminSessionResponseDto } from '../../application/dtos/admin-session-response.dto';
+import { PaginationDto } from '../../../../common/dtos/pagination.dto';
+import { PaginatedResponseDto } from '../../../../common/dtos/paginated-response.dto';
 import { JwtAuthGuard } from '../../../administration/auth/guards/jwt-auth.guard';
+import { PermissionsGuard } from '../../../administration/auth/guards/permissions.guard';
+import { RequirePermissions } from '../../../../common/decorators/require-permissions.decorator';
 import { CurrentUser } from '../../../../common/decorators/current-user.decorator';
 import type { JwtPayload } from '../../../administration/auth/services/auth.service';
 
@@ -72,14 +78,40 @@ export class SessionsController {
     return { message: 'All sessions revoked successfully' };
   }
 
+  @Get('admin')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('sesiones:view')
+  @ApiOperation({ summary: 'Admin: listar todas las sesiones activas del sistema' })
+  async findAllActiveAdmin(
+    @Query() paginationDto: PaginationDto,
+  ): Promise<PaginatedResponseDto<AdminSessionResponseDto>> {
+    return this.sessionsService.findAllActiveAdmin(paginationDto);
+  }
+
+  @Post('admin/session/:id/revoke')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('sesiones:revoke')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Admin: expulsar/revocar una sesión específica' })
+  async adminRevokeSession(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<{ message: string }> {
+    await this.sessionsService.adminRevokeSession(id, user.sub);
+    return { message: 'Sesión revocada correctamente' };
+  }
+
   @Post('admin/:userId/revoke-all')
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermissions('sesiones:revoke')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Admin: revoke all sessions for a user' })
   @ApiResponse({ status: 200, description: 'All sessions revoked for user' })
   async adminRevokeAllSessions(
     @Param('userId', ParseUUIDPipe) userId: string,
+    @CurrentUser() user: JwtPayload,
   ): Promise<{ message: string }> {
-    await this.sessionsService.adminRevokeAllSessions(userId);
+    await this.sessionsService.adminRevokeAllSessions(userId, user.sub);
     return { message: 'All sessions revoked for user' };
   }
 }

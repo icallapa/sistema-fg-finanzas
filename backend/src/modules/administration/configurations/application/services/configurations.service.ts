@@ -364,13 +364,23 @@ export class ConfigurationsService {
     const loginField: LoginFieldMode =
       rawLoginField === 'USERNAME' || rawLoginField === 'BOTH' ? rawLoginField : 'EMAIL';
 
+    const rawSmtpSecurity = params['mail.smtp_security'];
+    const smtpSecurity =
+      rawSmtpSecurity === 'ssl' || rawSmtpSecurity === 'none' ? rawSmtpSecurity : 'tls';
+
+    const parseNumber = (val: string | null | undefined, fallback: number): number => {
+      if (val === null || val === undefined || val === '') return fallback;
+      const n = Number(val);
+      return Number.isFinite(n) && n >= 0 ? n : fallback;
+    };
+
     return {
       corpName: params['corp.name'] || 'Mi Empresa',
       logoUrl: params['corp.logo_url'] || null,
       systemName: params['system.name'] || 'ERP Corporativo',
       systemDescription: params['system.description'] || 'Plataforma de Gestión y Seguridad',
       supportEmail: params['corp.support_email'] || 'soporte@empresa.com',
-      primaryColor: params['ui.primary_color'] || '#1976D2',
+      primaryColor: params['ui.primary_color'] || '#029686',
       secondaryColor: params['ui.secondary_color'] || '#26A69A',
       loginField,
       allowExternalAuth,
@@ -378,6 +388,32 @@ export class ConfigurationsService {
       enableTwoFactor: params['auth.enable_two_factor'] === 'true',
       enableQrAuth: params['auth.enable_qr_auth'] === 'true',
       enableEmailOtp: params['auth.enable_email_otp'] === 'true',
+      enforceIpRestriction: params['security.enforce_ip_restriction'] !== 'false',
+      passwordExpirationDays: parseNumber(params['security.password_expiration_days'], 90),
+      passwordMinLength: parseNumber(params['security.password_min_length'], 8),
+      passwordRequireComplexity: params['security.password_require_complexity'] !== 'false',
+      passwordDiffFromUsername: params['security.password_diff_from_username'] !== 'false',
+      passwordHistoryCount: parseNumber(params['security.password_history_count'], 4),
+      sessionInactivityMinutes: parseNumber(params['security.session_inactivity_minutes'], 15),
+      maxFailedLoginAttempts: parseNumber(params['security.max_failed_login_attempts'], 6),
+      singleSessionPolicy:
+        params['security.single_session_policy'] === 'ALLOW_MULTIPLE' ||
+        params['security.single_session_policy'] === 'BLOCK_NEW'
+          ? params['security.single_session_policy']
+          : 'REVOKE_PREVIOUS',
+      enforceAccessSchedule: params['security.enforce_access_schedule'] === 'true',
+      accessScheduleStart: (params['security.access_schedule_start'] || '07:30').trim(),
+      accessScheduleEnd: (params['security.access_schedule_end'] || '19:30').trim(),
+      accessScheduleDays: (params['security.access_schedule_days'] || '1,2,3,4,5')
+        .split(',')
+        .map((d) => Number(d.trim()))
+        .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
+      smtpHost: (params['mail.smtp_host'] || '').trim(),
+      smtpPort: parseNumber(params['mail.smtp_port'], 587),
+      smtpSecurity,
+      smtpUser: (params['mail.smtp_user'] || '').trim(),
+      smtpPassword: params['mail.smtp_password'] || '',
+      mailFromEmail: (params['mail.from_email'] || '').trim(),
     };
   }
 }

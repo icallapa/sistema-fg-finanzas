@@ -2,15 +2,18 @@ import {
   Injectable,
   UnauthorizedException,
   ForbiddenException,
+  BadRequestException,
   InternalServerErrorException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, MoreThan } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { UsersService } from '../../users/services/users.service';
 import { User } from '../../users/entities/user.entity';
+import { UserPasswordHistory } from '../../users/entities/user-password-history.entity';
+import { UserStatusHistory } from '../../users/entities/user-status-history.entity';
 import { AuthSession } from '../entities/auth-session.entity';
 import { QrSession } from '../entities/qr-session.entity';
 import { LoginDto } from '../dtos/login.dto';
@@ -43,6 +46,10 @@ export class AuthService {
     private readonly sessionRepository: Repository<AuthSession>,
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+    @InjectRepository(UserPasswordHistory)
+    private readonly passwordHistoryRepository: Repository<UserPasswordHistory>,
+    @InjectRepository(UserStatusHistory)
+    private readonly statusHistoryRepository: Repository<UserStatusHistory>,
     @InjectRepository(QrSession)
     private readonly qrSessionRepository: Repository<QrSession>,
     private readonly usersService: UsersService,
@@ -102,12 +109,8 @@ export class AuthService {
       throw new ForbiddenException('La cuenta de usuario está desactivada');
     }
 
-    const isPasswordValid = await bcrypt.compare(
-      loginDto.password,
-      user.passwordHash,
-    );
-
-    if (!isPasswordValid) {
+    // Regla 106 — Cuenta bloqueada por intentos fallidos o bloqueo administrativo
+    if (user.isLocked) {
       await this.auditService.log({
         userId: user.id,
         action: AuditAction.LOGIN,
@@ -116,11 +119,149 @@ export class AuthService {
         metadata: {
           identifier,
           email: user.email,
-          reason: 'Contraseña incorrecta',
+          reason: 'Cuenta bloqueada por seguridad',
+          lockedReason: user.lockedReason,
           success: false,
         },
       });
+      throw new ForbiddenException(
+        'La cuenta de usuario se encuentra bloqueada por seguridad. Contacte al administrador.',
+      );
+    }
+
+    // Control estricto de horario laboral (excepto ADMIN y AUDITOR)
+    if (
+      config.enforceAccessSchedule &&
+      user.userType !== 'ADMIN' &&
+      user.userType !== 'AUDITOR'
+    ) {
+      const now = new Date();
+      const currentDay = now.getDay();
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      const startMinutes = this.parseTimeToMinutes(config.accessScheduleStart, 7 * 60 + 30);
+      const endMinutes = this.parseTimeToMinutes(config.accessScheduleEnd, 19 * 60 + 30);
+
+      const isAllowedDay = config.accessScheduleDays.includes(currentDay);
+      const isAllowedTime = currentMinutes >= startMinutes && currentMinutes <= endMinutes;
+
+      if (!isAllowedDay || !isAllowedTime) {
+        await this.auditService.log({
+          userId: user.id,
+          action: AuditAction.LOGIN,
+          ipAddress,
+          userAgent,
+          metadata: {
+            identifier,
+            email: user.email,
+            reason: 'Acceso fuera de horario laboral permitido',
+            allowedDays: config.accessScheduleDays,
+            allowedWindow: `${config.accessScheduleStart}-${config.accessScheduleEnd}`,
+            success: false,
+          },
+        });
+        throw new ForbiddenException(
+          `Acceso denegado: fuera del horario laboral permitido (${config.accessScheduleStart} a ${config.accessScheduleEnd}).`,
+        );
+      }
+    }
+
+    // Control estricto de IP autorizada del equipo
+    if (config.enforceIpRestriction && user.allowedIp) {
+      const normalizedClientIp = this.normalizeIp(ipAddress);
+      const normalizedAllowedIp = this.normalizeIp(user.allowedIp);
+      if (!normalizedClientIp || normalizedClientIp !== normalizedAllowedIp) {
+        await this.auditService.log({
+          userId: user.id,
+          action: AuditAction.LOGIN,
+          ipAddress,
+          userAgent,
+          metadata: {
+            identifier,
+            email: user.email,
+            reason: 'IP no autorizada',
+            clientIp: normalizedClientIp || ipAddress || 'desconocida',
+            allowedIp: normalizedAllowedIp,
+            success: false,
+          },
+        });
+        throw new ForbiddenException(
+          'Acceso denegado: este equipo no corresponde a la dirección IP autorizada para su usuario.',
+        );
+      }
+    }
+
+    const isPasswordValid = await bcrypt.compare(
+      loginDto.password,
+      user.passwordHash,
+    );
+
+    if (!isPasswordValid) {
+      user.failedLoginAttempts = (user.failedLoginAttempts || 0) + 1;
+      const maxAttempts = config.maxFailedLoginAttempts;
+      let lockedNow = false;
+
+      if (maxAttempts > 0 && user.failedLoginAttempts >= maxAttempts) {
+        user.isLocked = true;
+        user.lockedAt = new Date();
+        user.lockedReason = `Bloqueo automático tras ${user.failedLoginAttempts} intentos fallidos consecutivos (Regla 106)`;
+        lockedNow = true;
+
+        await this.statusHistoryRepository.save(
+          this.statusHistoryRepository.create({
+            userId: user.id,
+            previousStatus: 'ACTIVE',
+            newStatus: 'LOCKED',
+            reason: user.lockedReason,
+            createdBy: 'system',
+          }),
+        );
+      }
+
+      await this.userRepository.save(user);
+
+      await this.auditService.log({
+        userId: user.id,
+        action: AuditAction.LOGIN,
+        ipAddress,
+        userAgent,
+        metadata: {
+          identifier,
+          email: user.email,
+          reason: lockedNow ? 'Cuenta bloqueada por intentos fallidos' : 'Contraseña incorrecta',
+          failedLoginAttempts: user.failedLoginAttempts,
+          maxAttempts,
+          lockedNow,
+          success: false,
+        },
+      });
+
+      if (lockedNow) {
+        throw new ForbiddenException(
+          'Su cuenta ha sido bloqueada por superar el límite de intentos fallidos. Contacte al administrador.',
+        );
+      }
       throw new UnauthorizedException('Credenciales inválidas');
+    }
+
+    // Restablecer contador de intentos fallidos tras login correcto
+    let userNeedsSave = false;
+    if (user.failedLoginAttempts > 0) {
+      user.failedLoginAttempts = 0;
+      userNeedsSave = true;
+    }
+
+    // Regla 100 — Expiración de contraseña por antigüedad
+    if (config.passwordExpirationDays > 0 && !user.forcePasswordChange) {
+      const refDate = user.passwordUpdatedAt ? new Date(user.passwordUpdatedAt) : new Date(user.createdAt);
+      const elapsedDays = (Date.now() - refDate.getTime()) / (1000 * 60 * 60 * 24);
+      if (elapsedDays >= config.passwordExpirationDays) {
+        user.forcePasswordChange = true;
+        userNeedsSave = true;
+      }
+    }
+
+    if (userNeedsSave) {
+      await this.userRepository.save(user);
     }
 
     // --- 2FA Check / Email OTP Check ---
@@ -151,6 +292,52 @@ export class AuthService {
         requires2FA: true,
         tempToken,
       };
+    }
+
+    // Control de sesiones concurrentes (Sesión Única)
+    if (config.singleSessionPolicy !== 'ALLOW_MULTIPLE') {
+      const activeSessionsCount = await this.sessionRepository.count({
+        where: {
+          userId: user.id,
+          isRevoked: false,
+          expiresAt: MoreThan(new Date()),
+        },
+      });
+
+      if (activeSessionsCount > 0) {
+        if (config.singleSessionPolicy === 'BLOCK_NEW') {
+          await this.auditService.log({
+            userId: user.id,
+            action: AuditAction.LOGIN,
+            ipAddress,
+            userAgent,
+            metadata: {
+              identifier,
+              email: user.email,
+              reason: 'Sesión concurrente bloqueada por política de sesión única',
+              activeSessionsCount,
+              success: false,
+            },
+          });
+          throw new ForbiddenException(
+            'Ya existe una sesión activa para este usuario. Cierre su sesión anterior o solicite asistencia al administrador.',
+          );
+        }
+
+        if (config.singleSessionPolicy === 'REVOKE_PREVIOUS') {
+          await this.revokeAllUserSessions(user.id);
+          await this.auditService.log({
+            userId: user.id,
+            action: AuditAction.REVOKE,
+            ipAddress,
+            userAgent,
+            metadata: {
+              reason: 'Sesiones previas cerradas automáticamente al iniciar nueva sesión (sesión única)',
+              closedCount: activeSessionsCount,
+            },
+          });
+        }
+      }
     }
 
     // Generate tokens and create session (only when 2FA is not required)
@@ -359,6 +546,8 @@ export class AuthService {
       throw new UnauthorizedException('Usuario no encontrado');
     }
 
+    await this.validatePasswordPolicy(user, newPassword);
+
     const passwordHash = await bcrypt.hash(newPassword, 10);
 
     user.passwordHash = passwordHash;
@@ -366,6 +555,7 @@ export class AuthService {
     user.passwordUpdatedAt = new Date();
     user.updatedBy = userId;
     await this.userRepository.save(user);
+    await this.recordPasswordHistory(user.id, passwordHash, user.email || userId);
 
     await this.revokeAllUserSessions(userId);
 
@@ -420,10 +610,14 @@ export class AuthService {
     const isPasswordValid = await bcrypt.compare(currentPassword, user.passwordHash);
     if (!isPasswordValid) throw new UnauthorizedException('La contraseña actual es incorrecta');
 
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.validatePasswordPolicy(user, newPassword);
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = newHash;
     user.passwordUpdatedAt = new Date();
     user.updatedBy = userId;
     await this.userRepository.save(user);
+    await this.recordPasswordHistory(user.id, newHash, user.email || userId);
 
     await this.auditService.log({
       userId,
@@ -443,7 +637,136 @@ export class AuthService {
       return false;
     }
 
+    // Regla 105 — Expiración de sesión por inactividad
+    const config = await this.configurationsService.getSystemSettings();
+    const now = new Date();
+    if (config.sessionInactivityMinutes > 0 && session.lastActivityAt) {
+      const inactiveMs = now.getTime() - new Date(session.lastActivityAt).getTime();
+      const maxInactiveMs = config.sessionInactivityMinutes * 60 * 1000;
+      if (inactiveMs > maxInactiveMs) {
+        session.isRevoked = true;
+        session.revokedAt = now;
+        await this.sessionRepository.save(session);
+        await this.auditService.log({
+          userId: session.userId,
+          action: AuditAction.REVOKE,
+          metadata: {
+            reason: `Sesión cerrada por inactividad (${config.sessionInactivityMinutes} min)`,
+            sessionId: session.id,
+          },
+        });
+        return false;
+      }
+    }
+
+    // Actualizar lastActivityAt como máximo una vez por minuto para no saturar escrituras
+    if (!session.lastActivityAt || now.getTime() - new Date(session.lastActivityAt).getTime() >= 60_000) {
+      await this.sessionRepository.update({ id: session.id }, { lastActivityAt: now });
+    }
+
     return true;
+  }
+
+  private parseTimeToMinutes(hhmm: string, fallbackMinutes: number): number {
+    const match = hhmm.match(/^(\d{1,2}):(\d{2})$/);
+    if (!match) return fallbackMinutes;
+    const h = parseInt(match[1], 10);
+    const m = parseInt(match[2], 10);
+    if (h < 0 || h > 23 || m < 0 || m > 59) return fallbackMinutes;
+    return h * 60 + m;
+  }
+
+  private normalizeIp(ip?: string | null): string {
+    if (!ip) return '';
+    let clean = ip.trim();
+    if (clean.includes(',')) {
+      clean = clean.split(',')[0].trim();
+    }
+    if (clean.startsWith('::ffff:')) {
+      clean = clean.slice(7);
+    }
+    if (clean === '::1') {
+      return '127.0.0.1';
+    }
+    return clean;
+  }
+
+  private async validatePasswordPolicy(user: User, newPassword: string): Promise<void> {
+    const config = await this.configurationsService.getSystemSettings();
+
+    // Regla 101 — Longitud mínima
+    const minLen = Math.max(config.passwordMinLength || 8, 6);
+    if (newPassword.length < minLen) {
+      throw new BadRequestException(
+        `La contraseña debe tener al menos ${minLen} caracteres (Regla 101).`,
+      );
+    }
+
+    // Regla 102 — Complejidad (mayúsculas, minúsculas y números/especiales)
+    if (config.passwordRequireComplexity) {
+      const hasUpper = /[A-Z]/.test(newPassword);
+      const hasLower = /[a-z]/.test(newPassword);
+      const hasNumOrSpecial = /[\d\W_]/.test(newPassword);
+      if (!hasUpper || !hasLower || !hasNumOrSpecial) {
+        throw new BadRequestException(
+          'La contraseña debe incluir mayúsculas, minúsculas y al menos un número o carácter especial (Regla 102).',
+        );
+      }
+    }
+
+    // Regla 103 — Clave diferente a usuario/correo
+    if (config.passwordDiffFromUsername) {
+      const lowerPass = newPassword.toLowerCase();
+      const lowerUsername = (user.username || '').trim().toLowerCase();
+      const lowerEmailLocal = (user.email || '').split('@')[0].trim().toLowerCase();
+      if (
+        (lowerUsername.length >= 3 && lowerPass.includes(lowerUsername)) ||
+        (lowerEmailLocal.length >= 3 && lowerPass.includes(lowerEmailLocal))
+      ) {
+        throw new BadRequestException(
+          'La contraseña no puede coincidir ni contener su nombre de usuario o correo (Regla 103).',
+        );
+      }
+    }
+
+    // Regla 104 — No permite claves repetidas
+    if (config.passwordHistoryCount > 0) {
+      const matchesCurrent = await bcrypt.compare(newPassword, user.passwordHash);
+      if (matchesCurrent) {
+        throw new BadRequestException(
+          'La nueva contraseña no puede ser igual a la contraseña actual (Regla 104).',
+        );
+      }
+
+      const history = await this.passwordHistoryRepository.find({
+        where: { userId: user.id },
+        order: { createdAt: 'DESC' },
+        take: config.passwordHistoryCount,
+      });
+
+      for (const entry of history) {
+        const reused = await bcrypt.compare(newPassword, entry.passwordHash);
+        if (reused) {
+          throw new BadRequestException(
+            `No puede reutilizar ninguna de sus últimas ${config.passwordHistoryCount} contraseñas (Regla 104).`,
+          );
+        }
+      }
+    }
+  }
+
+  private async recordPasswordHistory(
+    userId: string,
+    passwordHash: string,
+    actor?: string,
+  ): Promise<void> {
+    await this.passwordHistoryRepository.save(
+      this.passwordHistoryRepository.create({
+        userId,
+        passwordHash,
+        createdBy: actor || userId,
+      }),
+    );
   }
 
   private async createSession(
@@ -607,13 +930,17 @@ export class AuthService {
       throw new UnauthorizedException('El token de recuperación ha expirado');
     }
 
-    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    await this.validatePasswordPolicy(user, newPassword);
+
+    const newHash = await bcrypt.hash(newPassword, 10);
+    user.passwordHash = newHash;
     user.resetPasswordToken = undefined;
     user.resetPasswordExpires = undefined;
     user.passwordUpdatedAt = new Date();
     user.forcePasswordChange = false;
 
     await this.userRepository.save(user);
+    await this.recordPasswordHistory(user.id, newHash, user.email || user.id);
 
     await this.sessionRepository.delete({ userId: user.id });
 

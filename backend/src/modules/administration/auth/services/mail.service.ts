@@ -1,34 +1,72 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
+import { ConfigurationsService } from '../../configurations/application/services/configurations.service';
 
 @Injectable()
 export class MailService {
-  private transporter: nodemailer.Transporter;
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(forwardRef(() => ConfigurationsService))
+    private readonly configurationsService: ConfigurationsService,
+  ) {}
 
-  constructor(private readonly configService: ConfigService) {
-    const host = this.configService.get<string>('mail.host');
-    const port = this.configService.get<number>('mail.port');
-    const user = this.configService.get<string>('mail.user');
-    const pass = this.configService.get<string>('mail.pass');
+  private async getTransporterAndFrom(): Promise<{
+    transporter: nodemailer.Transporter;
+    from: string;
+  }> {
+    const settings = await this.configurationsService.getSystemSettings();
 
-    this.transporter = nodemailer.createTransport({
+    const host = settings.smtpHost || this.configService.get<string>('mail.host') || '';
+    const port = settings.smtpHost
+      ? settings.smtpPort
+      : this.configService.get<number>('mail.port') || 587;
+    const user = settings.smtpUser || this.configService.get<string>('mail.user') || '';
+    const pass = settings.smtpPassword || this.configService.get<string>('mail.pass') || '';
+    const from =
+      settings.mailFromEmail ||
+      this.configService.get<string>('mail.from') ||
+      user ||
+      'no-reply@entidad.local';
+
+    const secure = settings.smtpHost ? settings.smtpSecurity === 'ssl' : port === 465;
+
+    const transporter = nodemailer.createTransport({
       host,
       port,
-      secure: port === 465, // true for 465, false for other ports
-      auth: {
-        user,
-        pass,
-      },
-      tls: {
-        rejectUnauthorized: false, // Evita problemas con certificados autofirmados
-      },
+      secure,
+      ...(user ? { auth: { user, pass } } : {}),
+      ...(settings.smtpSecurity === 'none'
+        ? { ignoreTLS: true }
+        : {
+            tls: {
+              rejectUnauthorized: false,
+            },
+          }),
+    });
+
+    return { transporter, from };
+  }
+
+  async sendTestEmail(toEmail: string): Promise<void> {
+    const { transporter, from } = await this.getTransporterAndFrom();
+    await transporter.sendMail({
+      from,
+      to: toEmail,
+      subject: 'Prueba de Configuración SMTP — Sistema Financiero',
+      html: `
+        <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
+          <h2 style="color: #029686;">Conexión SMTP exitosa</h2>
+          <p>Este es un correo de prueba enviado desde la configuración administrativa del sistema.</p>
+          <p style="font-size: 12px; color: #666;">Fecha: ${new Date().toLocaleString('es-BO')}</p>
+        </div>
+      `,
     });
   }
 
   async sendResetPasswordEmail(email: string, firstName: string, token: string): Promise<void> {
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:9000';
-    const from = this.configService.get<string>('mail.from');
+    const { transporter, from } = await this.getTransporterAndFrom();
     
     // URL de redirección al formulario de restablecimiento en el frontend
     const resetUrl = `${frontendUrl}/login/reset-password?token=${token}`;
@@ -173,7 +211,7 @@ export class MailService {
     </html>
     `;
 
-    await this.transporter.sendMail({
+    await transporter.sendMail({
       from,
       to: email,
       subject: 'Recuperación de Contraseña',
@@ -182,7 +220,7 @@ export class MailService {
   }
 
   async sendOtpEmail(email: string, firstName: string, code: string): Promise<void> {
-    const from = this.configService.get<string>('mail.from');
+    const { transporter, from } = await this.getTransporterAndFrom();
 
     const htmlContent = `
     <!DOCTYPE html>
@@ -312,7 +350,7 @@ export class MailService {
     </html>
     `;
 
-    await this.transporter.sendMail({
+    await transporter.sendMail({
       from,
       to: email,
       subject: 'Código de Verificación para Iniciar Sesión',

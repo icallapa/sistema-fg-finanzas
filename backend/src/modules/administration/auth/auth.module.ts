@@ -7,6 +7,8 @@ import { forwardRef } from '@nestjs/common';
 
 import { AuthSession } from './entities/auth-session.entity';
 import { User } from '../users/entities/user.entity';
+import { UserPasswordHistory } from '../users/entities/user-password-history.entity';
+import { UserStatusHistory } from '../users/entities/user-status-history.entity';
 import { QrSession } from './entities/qr-session.entity';
 import { AuthService } from './services/auth.service';
 import { AuthController } from './controllers/auth.controller';
@@ -23,7 +25,7 @@ import { MailService } from './services/mail.service';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([AuthSession, User, QrSession]),
+    TypeOrmModule.forFeature([AuthSession, User, UserPasswordHistory, UserStatusHistory, QrSession]),
     PassportModule.register({ defaultStrategy: 'jwt' }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
@@ -51,6 +53,7 @@ import { MailService } from './services/mail.service';
     AuthService,
     JwtAuthGuard,
     PermissionsGuard,
+    MailService,
     TypeOrmModule
   ],
 })

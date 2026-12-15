@@ -1,5 +1,5 @@
 import { ref, computed } from 'vue';
-import type { CreateUserRequest, UpdateUserRequest, User } from '@/models';
+import type { CreateUserRequest, UpdateUserRequest, User, UserType } from '@/models';
 import { userService } from '../services/user.service';
 import { handleError, notifySuccess } from '@/core/http/error-handler';
 
@@ -20,6 +20,17 @@ export function useUserForm() {
     firstName: '',
     lastName: '',
     avatarUrl: '' as string,
+    allowedIp: '',
+    code: '',
+    phone: '',
+    internalPhone: '',
+    address: '',
+    userType: 'OPERATOR' as UserType,
+    branchId: null as string | null,
+    cashRegisterNumber: '',
+    depositLimit: 0,
+    withdrawalLimit: 0,
+    maxApprovalAmount: 0,
   });
 
   const avatarPreview = ref<string>('');
@@ -93,6 +104,22 @@ export function useUserForm() {
     (val: string) => val.length <= 100 || 'Máximo 100 caracteres',
   ];
 
+  const ipv4Regex = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
+  const ipv6Regex =
+    /^(([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,7}:|([0-9a-fA-F]{1,4}:){1,6}:[0-9a-fA-F]{1,4}|([0-9a-fA-F]{1,4}:){1,5}(:[0-9a-fA-F]{1,4}){1,2}|([0-9a-fA-F]{1,4}:){1,4}(:[0-9a-fA-F]{1,4}){1,3}|([0-9a-fA-F]{1,4}:){1,3}(:[0-9a-fA-F]{1,4}){1,4}|([0-9a-fA-F]{1,4}:){1,2}(:[0-9a-fA-F]{1,4}){1,5}|[0-9a-fA-F]{1,4}:((:[0-9a-fA-F]{1,4}){1,6})|:((:[0-9a-fA-F]{1,4}){1,7}|:))$/;
+
+  const allowedIpRules = [
+    (val: string): true | string => {
+      const clean = (val || '').trim();
+      if (!clean) return true;
+      return (
+        ipv4Regex.test(clean) ||
+        ipv6Regex.test(clean) ||
+        'Debe ser una dirección IP válida (IPv4 o IPv6)'
+      );
+    },
+  ];
+
   function openCreate(): void {
     isEditing.value = false;
     editingId.value = null;
@@ -104,6 +131,17 @@ export function useUserForm() {
       firstName: '',
       lastName: '',
       avatarUrl: '',
+      allowedIp: '',
+      code: '',
+      phone: '',
+      internalPhone: '',
+      address: '',
+      userType: 'OPERATOR',
+      branchId: null,
+      cashRegisterNumber: '',
+      depositLimit: 0,
+      withdrawalLimit: 0,
+      maxApprovalAmount: 0,
     };
     avatarPreview.value = '';
     dialogOpen.value = true;
@@ -120,6 +158,17 @@ export function useUserForm() {
       firstName: user.firstName,
       lastName: user.lastName,
       avatarUrl: user.avatarUrl || '',
+      allowedIp: user.allowedIp || '',
+      code: user.code || '',
+      phone: user.phone || '',
+      internalPhone: user.internalPhone || '',
+      address: user.address || '',
+      userType: user.userType || 'OPERATOR',
+      branchId: user.branchId || null,
+      cashRegisterNumber: user.cashRegisterNumber || '',
+      depositLimit: Number(user.depositLimit ?? 0),
+      withdrawalLimit: Number(user.withdrawalLimit ?? 0),
+      maxApprovalAmount: Number(user.maxApprovalAmount ?? 0),
     };
     avatarPreview.value = user.avatarUrl || '';
     dialogOpen.value = true;
@@ -134,6 +183,17 @@ export function useUserForm() {
           email: form.value.email.trim().toLowerCase(),
           firstName: form.value.firstName,
           lastName: form.value.lastName,
+          allowedIp: form.value.allowedIp.trim() || null,
+          code: form.value.code.trim().toUpperCase() || null,
+          phone: form.value.phone.trim() || null,
+          internalPhone: form.value.internalPhone.trim() || null,
+          address: form.value.address.trim() || null,
+          userType: form.value.userType,
+          branchId: form.value.branchId || null,
+          cashRegisterNumber: form.value.cashRegisterNumber.trim() || null,
+          depositLimit: Number(form.value.depositLimit ?? 0),
+          withdrawalLimit: Number(form.value.withdrawalLimit ?? 0),
+          maxApprovalAmount: Number(form.value.maxApprovalAmount ?? 0),
           ...(form.value.avatarUrl ? { avatarUrl: form.value.avatarUrl } : {}),
         };
         await userService.update(editingId.value, updateData);
@@ -145,6 +205,17 @@ export function useUserForm() {
           password: form.value.password,
           firstName: form.value.firstName,
           lastName: form.value.lastName,
+          ...(form.value.allowedIp.trim() ? { allowedIp: form.value.allowedIp.trim() } : {}),
+          ...(form.value.code.trim() ? { code: form.value.code.trim().toUpperCase() } : {}),
+          ...(form.value.phone.trim() ? { phone: form.value.phone.trim() } : {}),
+          ...(form.value.internalPhone.trim() ? { internalPhone: form.value.internalPhone.trim() } : {}),
+          ...(form.value.address.trim() ? { address: form.value.address.trim() } : {}),
+          userType: form.value.userType,
+          ...(form.value.branchId ? { branchId: form.value.branchId } : {}),
+          ...(form.value.cashRegisterNumber.trim() ? { cashRegisterNumber: form.value.cashRegisterNumber.trim() } : {}),
+          depositLimit: Number(form.value.depositLimit ?? 0),
+          withdrawalLimit: Number(form.value.withdrawalLimit ?? 0),
+          maxApprovalAmount: Number(form.value.maxApprovalAmount ?? 0),
           ...(form.value.avatarUrl ? { avatarUrl: form.value.avatarUrl } : {}),
         };
         await userService.create(createData);
@@ -176,6 +247,7 @@ export function useUserForm() {
     passwordRules,
     confirmPasswordRules,
     nameRules,
+    allowedIpRules,
     openCreate,
     openEdit,
     onAvatarSelected,

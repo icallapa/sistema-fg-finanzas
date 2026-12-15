@@ -32,8 +32,8 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
     const user = await this.usersService.findByIdWithRolesAndPermissions(
       payload.sub,
     );
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('Usuario no válido o desactivado');
+    if (!user || !user.isActive || user.isLocked) {
+      throw new UnauthorizedException('Usuario no válido, desactivado o bloqueado');
     }
 
     return {

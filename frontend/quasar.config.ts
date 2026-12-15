@@ -52,7 +52,7 @@ export default defineConfig(() => {
     framework: {
       config: {
         brand: {
-          primary: '#0f3460',
+          primary: '#029686',
           secondary: '#FF7314',
           accent: '#9c27b0',
           dark: '#1d1d1d',

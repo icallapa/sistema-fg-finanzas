@@ -29,7 +29,7 @@ export function useConfigurationsView() {
   const draftLogoUrl = computed(() => draftValues['corp.logo_url'] ?? null);
   const draftCorpName = computed(() => draftValues['corp.name'] || 'Mi Empresa');
   const draftSystemName = computed(() => draftValues['system.name'] || 'ERP Corporativo');
-  const draftPrimaryColor = computed(() => draftValues['ui.primary_color'] || '#1976D2');
+  const draftPrimaryColor = computed(() => draftValues['ui.primary_color'] || '#029686');
   const draftSecondaryColor = computed(() => draftValues['ui.secondary_color'] || '#26A69A');
 
   const generalRows = computed(() =>
@@ -41,6 +41,10 @@ export function useConfigurationsView() {
   const appearanceRows = computed(() =>
     rows.value.filter((item) => item.category === 'APPEARANCE'),
   );
+  const mailRows = computed(() =>
+    rows.value.filter((item) => item.category === 'MAIL'),
+  );
+  const testingMail = ref(false);
 
   const hasChanges = computed(() =>
     rows.value.some((item) => (draftValues[item.key] ?? null) !== (item.value ?? null)),
@@ -173,6 +177,38 @@ export function useConfigurationsView() {
     }
   }
 
+  function promptTestMail(): void {
+    $q.dialog({
+      title: 'Probar configuración SMTP',
+      message: 'Ingrese el correo electrónico de destino para enviar un mensaje de prueba (asegúrese de haber guardado los cambios primero):',
+      prompt: {
+        model: '',
+        type: 'email',
+        isValid: (val: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      },
+      cancel: { label: 'Cancelar', flat: true, color: 'grey-7' },
+      ok: { label: 'Enviar prueba', unelevated: true, color: 'primary' },
+      persistent: true,
+    }).onOk((toEmail: string) => {
+      void sendTestMail(toEmail);
+    });
+  }
+
+  async function sendTestMail(toEmail: string): Promise<void> {
+    testingMail.value = true;
+    try {
+      const res = await configurationService.sendTestMail(toEmail);
+      $q.notify({
+        type: 'positive',
+        message: res.message || 'Correo de prueba enviado correctamente',
+      });
+    } catch (error: unknown) {
+      handleError(error);
+    } finally {
+      testingMail.value = false;
+    }
+  }
+
   onMounted(() => {
     void loadData();
   });
@@ -195,6 +231,8 @@ export function useConfigurationsView() {
     generalRows,
     securityRows,
     appearanceRows,
+    mailRows,
+    testingMail,
     hasChanges,
     loadData,
     updateDraftValue,
@@ -203,5 +241,6 @@ export function useConfigurationsView() {
     openCreateDialog,
     handleCreateParameter,
     confirmDeleteRow,
+    promptTestMail,
   };
 }

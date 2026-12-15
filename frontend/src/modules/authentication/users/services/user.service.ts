@@ -1,4 +1,4 @@
-﻿import { BaseService } from '@/core/services/base.service';
+import { BaseService } from '@/core/services/base.service';
 import { apiClient } from '@/core/http/api.client';
 import type {
   User,
@@ -6,6 +6,7 @@ import type {
   UpdateUserRequest,
   UpdateStatusRequest,
   AssignRolesRequest,
+  UserStatusHistory,
 } from '@/models';
 
 /**
@@ -31,8 +32,23 @@ class UserService extends BaseService<User, CreateUserRequest, UpdateUserRequest
     return response.data;
   }
 
+  async assignBranches(id: string, branchIds: string[]): Promise<User> {
+    const response = await apiClient.post<User>(`${this.basePath}/${id}/branches`, { branchIds });
+    return response.data;
+  }
+
   async forcePasswordChange(id: string, tempPassword: string): Promise<User> {
     const response = await apiClient.patch<User>(`${this.basePath}/${id}/force-password-change`, { tempPassword });
+    return response.data;
+  }
+
+  async unlockUser(id: string, reason?: string): Promise<User> {
+    const response = await apiClient.patch<User>(`${this.basePath}/${id}/unlock`, { reason });
+    return response.data;
+  }
+
+  async getStatusHistory(id: string): Promise<UserStatusHistory[]> {
+    const response = await apiClient.get<UserStatusHistory[]>(`${this.basePath}/${id}/status-history`);
     return response.data;
   }
 }

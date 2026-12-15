@@ -57,7 +57,7 @@ export function mapPublicConfiguration(dto: PublicConfigurationDto): PublicConfi
     systemName: dto.systemName || 'ERP Corporativo',
     systemDescription: dto.systemDescription || 'Plataforma de Gestión y Seguridad',
     supportEmail: dto.supportEmail || 'soporte@empresa.com',
-    primaryColor: dto.primaryColor || '#1976D2',
+    primaryColor: dto.primaryColor || '#029686',
     secondaryColor: dto.secondaryColor || '#26A69A',
     loginField,
     allowExternalAuth: Boolean(dto.allowExternalAuth),
@@ -65,6 +65,9 @@ export function mapPublicConfiguration(dto: PublicConfigurationDto): PublicConfi
     enableTwoFactor: Boolean(dto.enableTwoFactor),
     enableQrAuth: Boolean(dto.enableQrAuth),
     enableEmailOtp: Boolean(dto.enableEmailOtp),
+    sessionInactivityMinutes: Number(dto.sessionInactivityMinutes ?? dto.params?.['security.session_inactivity_minutes'] ?? 15),
+    passwordMinLength: Number(dto.passwordMinLength ?? dto.params?.['security.password_min_length'] ?? 8),
+    passwordRequireComplexity: dto.passwordRequireComplexity ?? (dto.params?.['security.password_require_complexity'] !== 'false'),
     params: { ...(dto.params || {}) },
   };
 }

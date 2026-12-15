@@ -19,7 +19,9 @@
         @delete="deleteUser"
         @toggle-status="toggleStatus"
         @assign-roles="onOpenAssignRoles"
+        @assign-branches="onOpenAssignBranches"
         @force-password-change="(payload: { id: string; tempPassword: string }) => forcePasswordChange(payload.id, payload.tempPassword)"
+        @unlock-user="(payload: { id: string; reason?: string }) => unlockUser(payload.id, payload.reason)"
         @view="onViewDetails"
         @export-pdf="exportPdf"
         @export-excel="exportExcel"
@@ -39,6 +41,7 @@
       :password-rules="passwordRules"
       :confirm-password-rules="confirmPasswordRules"
       :name-rules="nameRules"
+      :allowed-ip-rules="allowedIpRules"
       @save="onSaveUser"
       @cancel="closeDialog"
       @avatar-selected="onAvatarSelected"
@@ -50,6 +53,14 @@
       :user="selectedUser"
       :loading="assignRolesLoading"
       @assign="handleAssignRoles"
+    />
+
+    <!-- Assign Branches Dialog -->
+    <AssignBranchesDialog
+      v-model="assignBranchesDialogOpen"
+      :user="selectedUser"
+      :loading="assignBranchesLoading"
+      @assign="handleAssignBranches"
     />
 
     <!-- User Details Dialog -->
@@ -69,6 +80,7 @@
 import UsersTable from '../components/UsersTable.vue';
 import UserFormDialog from '../components/UserFormDialog.vue';
 import AssignRolesDialog from '../components/AssignRolesDialog.vue';
+import AssignBranchesDialog from '../components/AssignBranchesDialog.vue';
 import UserDetailsDialog from '../components/UserDetailsDialog.vue';
 import BasePage from '@/components/base/BasePage.vue';
 import { useUsersView } from '../composables/useUsersView';
@@ -89,13 +101,17 @@ const {
   passwordRules,
   confirmPasswordRules,
   nameRules,
+  allowedIpRules,
   assignRolesDialogOpen,
   assignRolesLoading,
+  assignBranchesDialogOpen,
+  assignBranchesLoading,
   selectedUser,
   detailsDialogOpen,
   deleteUser,
   toggleStatus,
   forcePasswordChange,
+  unlockUser,
   exportPdf,
   exportExcel,
   onPageChange,
@@ -103,7 +119,9 @@ const {
   onAdd,
   onEditUser,
   onOpenAssignRoles,
+  onOpenAssignBranches,
   handleAssignRoles,
+  handleAssignBranches,
   onSaveUser,
   onAvatarSelected,
   closeDialog

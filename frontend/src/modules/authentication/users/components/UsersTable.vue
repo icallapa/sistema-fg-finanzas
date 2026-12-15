@@ -39,7 +39,9 @@ const emit = defineEmits<{
   (e: 'delete', id: string): void;
   (e: 'toggle-status', user: User): void;
   (e: 'assign-roles', user: User): void;
+  (e: 'assign-branches', user: User): void;
   (e: 'force-password-change', payload: { id: string, tempPassword: string }): void;
+  (e: 'unlock-user', payload: { id: string; reason?: string }): void;
   (e: 'view', user: User): void;
   (e: 'export-pdf'): void;
   (e: 'export-excel'): void;
@@ -83,6 +85,20 @@ const columns: any[] = [
     sortable: true,
   },
   {
+    name: 'allowedIp',
+    label: 'IP Autorizada',
+    field: 'allowedIp',
+    align: 'left',
+    sortable: true,
+  },
+  {
+    name: 'branch',
+    label: 'Agencia / Tipo',
+    field: 'branch',
+    align: 'left',
+    sortable: false,
+  },
+  {
     name: 'roles',
     label: 'Roles',
     field: 'roles',
@@ -124,6 +140,21 @@ function confirmForcePasswordChange(user: User): void {
     persistent: true,
   }).onOk((tempPassword: string) => {
     emit('force-password-change', { id: user.id, tempPassword });
+  });
+}
+function confirmUnlock(user: User): void {
+  $q.dialog({
+    title: 'Desbloquear cuenta de usuario',
+    message: `¿Desea desbloquear la cuenta de "${user.firstName} ${user.lastName}"? Puede registrar un motivo opcional:`,
+    prompt: {
+      model: '',
+      type: 'text',
+    },
+    cancel: { flat: true, color: 'grey-7' },
+    ok: { unelevated: true, color: 'positive', label: 'Desbloquear' },
+    persistent: true,
+  }).onOk((reason: string) => {
+    emit('unlock-user', { id: user.id, reason: reason?.trim() || undefined });
   });
 }
 </script>
@@ -178,6 +209,41 @@ function confirmForcePasswordChange(user: User): void {
       </q-td>
     </template>
 
+    <!-- Allowed IP column -->
+    <template #body-cell-allowedIp="slotProps">
+      <q-td :props="slotProps">
+        <q-badge
+          v-if="(slotProps.row as unknown as User).allowedIp"
+          color="teal-1"
+          text-color="primary"
+          class="text-weight-medium"
+        >
+          {{ (slotProps.row as unknown as User).allowedIp }}
+        </q-badge>
+        <span
+          v-else
+          class="text-grey-5 text-caption"
+        >
+          Sin restricción
+        </span>
+      </q-td>
+    </template>
+
+    <!-- Branch & UserType column -->
+    <template #body-cell-branch="slotProps">
+      <q-td :props="slotProps">
+        <div class="text-body2">
+          {{ (slotProps.row as unknown as User).branch?.name || 'Sin agencia' }}
+        </div>
+        <div class="text-caption text-grey-6">
+          {{ (slotProps.row as unknown as User).userType || 'OPERATOR' }}
+          <span v-if="(slotProps.row as unknown as User).cashRegisterNumber">
+            · Caja {{ (slotProps.row as unknown as User).cashRegisterNumber }}
+          </span>
+        </div>
+      </q-td>
+    </template>
+
     <!-- Roles column -->
     <template #body-cell-roles="slotProps">
       <q-td :props="slotProps">
@@ -203,6 +269,20 @@ function confirmForcePasswordChange(user: User): void {
     <template #body-cell-isActive="slotProps">
       <q-td :props="slotProps">
         <q-chip
+          v-if="(slotProps.row as unknown as User).isLocked"
+          color="deep-orange-1"
+          text-color="deep-orange-9"
+          icon="lock"
+          size="sm"
+          class="text-weight-bold"
+        >
+          Bloqueado
+          <q-tooltip v-if="(slotProps.row as unknown as User).lockedReason">
+            {{ (slotProps.row as unknown as User).lockedReason }}
+          </q-tooltip>
+        </q-chip>
+        <q-chip
+          v-else
           :color="(slotProps.row as unknown as User).isActive ? 'green-1' : 'red-1'"
           :text-color="(slotProps.row as unknown as User).isActive ? 'positive' : 'negative'"
           size="sm"
@@ -246,6 +326,27 @@ function confirmForcePasswordChange(user: User): void {
           @click.stop="emit('assign-roles', slotProps.row as unknown as User)"
         >
           <q-tooltip>Asignar roles</q-tooltip>
+        </BaseButton>
+        <BaseButton
+          v-can="'usuarios:update'"
+          round
+          icon="store"
+          color="indigo"
+          size="sm"
+          @click.stop="emit('assign-branches', slotProps.row as unknown as User)"
+        >
+          <q-tooltip>Agencias autorizadas (multi-agencia)</q-tooltip>
+        </BaseButton>
+        <BaseButton
+          v-if="(slotProps.row as unknown as User).isLocked"
+          v-can="'usuarios:update'"
+          round
+          icon="lock_open"
+          color="deep-orange"
+          size="sm"
+          @click.stop="confirmUnlock(slotProps.row as unknown as User)"
+        >
+          <q-tooltip>Desbloquear cuenta</q-tooltip>
         </BaseButton>
         <BaseButton
           v-can="'usuarios:update'"

@@ -22,6 +22,8 @@ const {
   generalRows,
   securityRows,
   appearanceRows,
+  mailRows,
+  testingMail,
   hasChanges,
   updateDraftValue,
   handleLogoChange,
@@ -29,6 +31,7 @@ const {
   openCreateDialog,
   handleCreateParameter,
   confirmDeleteRow,
+  promptTestMail,
 } = useConfigurationsView();
 </script>
 
@@ -120,6 +123,11 @@ const {
                 icon="palette"
                 :label="`Apariencia (${appearanceRows.length})`"
               />
+              <q-tab
+                name="MAIL"
+                icon="mail"
+                :label="`Correo SMTP (${mailRows.length})`"
+              />
             </q-tabs>
 
             <q-separator />
@@ -182,6 +190,31 @@ const {
                     />
                   </div>
                 </q-card>
+              </q-tab-panel>
+
+              <!-- MAIL / SMTP -->
+              <q-tab-panel name="MAIL" class="q-pa-xs">
+                <ConfigurationRowEditor
+                  v-for="item in mailRows"
+                  :key="item.id"
+                  :item="item"
+                  :model-value="draftValues[item.key] ?? null"
+                  :readonly="!canUpdate"
+                  @update:model-value="(val) => updateDraftValue(item, val)"
+                  @delete="confirmDeleteRow"
+                />
+
+                <div class="row justify-end q-mt-md">
+                  <BaseButton
+                    v-can="'configuracion:update'"
+                    label="Enviar Correo de Prueba"
+                    icon="send"
+                    color="teal"
+                    outline
+                    :loading="testingMail"
+                    @click="promptTestMail"
+                  />
+                </div>
               </q-tab-panel>
             </q-tab-panels>
 

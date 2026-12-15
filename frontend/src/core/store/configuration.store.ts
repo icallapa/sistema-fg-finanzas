@@ -19,13 +19,20 @@ export const useConfigurationStore = defineStore('configuration', () => {
     () => config.value?.systemDescription || 'Plataforma de Gestión y Seguridad',
   );
   const supportEmail = computed(() => config.value?.supportEmail || 'soporte@empresa.com');
-  const primaryColor = computed(() => config.value?.primaryColor || '#1976D2');
+  const primaryColor = computed(() => config.value?.primaryColor || '#029686');
   const secondaryColor = computed(() => config.value?.secondaryColor || '#26A69A');
   const loginField = computed(() => config.value?.loginField || 'EMAIL');
   const enableGoogleAuth = computed(() => config.value?.enableGoogleAuth ?? false);
   const enableTwoFactor = computed(() => config.value?.enableTwoFactor ?? false);
   const enableQrAuth = computed(() => config.value?.enableQrAuth ?? false);
   const enableEmailOtp = computed(() => config.value?.enableEmailOtp ?? false);
+  const sessionInactivityMinutes = computed(
+    () => config.value?.sessionInactivityMinutes ?? 15,
+  );
+  const passwordMinLength = computed(() => config.value?.passwordMinLength ?? 8);
+  const passwordRequireComplexity = computed(
+    () => config.value?.passwordRequireComplexity ?? true,
+  );
 
   function applyThemeColors(data: PublicConfiguration | null): void {
     if (!data) return;
@@ -75,6 +82,9 @@ export const useConfigurationStore = defineStore('configuration', () => {
     enableTwoFactor,
     enableQrAuth,
     enableEmailOtp,
+    sessionInactivityMinutes,
+    passwordMinLength,
+    passwordRequireComplexity,
     getParam,
     loadConfiguration,
   };

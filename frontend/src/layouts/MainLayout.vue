@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
+import { useQuasar } from 'quasar';
 import { useRouter, useRoute } from 'vue-router';
 import { useAuthStore } from '@/core/store/auth.store';
 import { useMenuStore } from '@/core/store/menu.store';
@@ -8,6 +9,7 @@ import type { Menu } from '@/models';
 
 const router = useRouter();
 const route = useRoute();
+const $q = useQuasar();
 const authStore = useAuthStore();
 const menuStore = useMenuStore();
 const corpStore = useConfigurationStore();
@@ -64,6 +66,34 @@ function isActiveRoute(menuRoute: string | null): boolean {
   return route.path === menuRoute;
 }
 
+// --- Regla 105: Expiración de sesión por inactividad ---
+let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+const ACTIVITY_EVENTS: Array<keyof WindowEventMap> = [
+  'mousemove',
+  'keydown',
+  'click',
+  'scroll',
+  'touchstart',
+];
+
+function resetInactivityTimer(): void {
+  if (inactivityTimer) {
+    clearTimeout(inactivityTimer);
+    inactivityTimer = null;
+  }
+  const minutes = corpStore.sessionInactivityMinutes;
+  if (!minutes || minutes <= 0) return;
+
+  inactivityTimer = setTimeout(() => {
+    $q.notify({
+      type: 'warning',
+      message: `Sesión cerrada automáticamente tras ${minutes} minutos de inactividad (Regla 105).`,
+      timeout: 5000,
+    });
+    void handleLogout();
+  }, minutes * 60 * 1000);
+}
+
 onMounted(async () => {
   await corpStore.loadConfiguration();
   
@@ -73,6 +103,16 @@ onMounted(async () => {
   }
   
   await menuStore.loadMenus(activeRole.value || undefined);
+
+  ACTIVITY_EVENTS.forEach((evt) => window.addEventListener(evt, resetInactivityTimer, { passive: true }));
+  resetInactivityTimer();
+});
+
+onUnmounted(() => {
+  if (inactivityTimer) {
+    clearTimeout(inactivityTimer);
+  }
+  ACTIVITY_EVENTS.forEach((evt) => window.removeEventListener(evt, resetInactivityTimer));
 });
 </script>
 
@@ -93,18 +133,6 @@ onMounted(async () => {
         />
 
         <q-toolbar-title class="text-weight-bold row items-center no-wrap">
-          <q-img
-            v-if="corpStore.logoUrl"
-            :src="corpStore.logoUrl"
-            style="width: 32px; height: 32px; margin-right: 12px"
-            fit="contain"
-          />
-          <q-icon
-            v-else
-            name="business"
-            size="24px"
-            class="q-mr-sm"
-          />
           <span class="gt-xs">{{ corpStore.corporationName }}</span>
         </q-toolbar-title>
 
