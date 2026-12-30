@@ -55,6 +55,7 @@ function closeDialog(): void {
           {{ title }}
         </div>
         <q-space />
+        <slot name="header-actions" />
         <q-btn
           v-close-popup
           icon="close"

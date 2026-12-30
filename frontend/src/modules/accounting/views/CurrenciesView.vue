@@ -24,7 +24,7 @@ const {
     title="Monedas y Tipos de Cambio"
     subtitle="Catálogo de monedas y registro diario de Tipo de Cambio Oficial, Compra, Venta y UFV"
   >
-    <div class="row q-col-gutter-md">
+    <div class="row">
       <!-- Monedas -->
       <div class="col-12 col-md-5">
         <q-card flat bordered class="shadow-1">
@@ -80,7 +80,7 @@ const {
 
       <!-- Tipos de Cambio -->
       <div class="col-12 col-md-7">
-        <q-card flat bordered class="shadow-1 q-mb-md">
+        <q-card flat bordered class="shadow-1">
           <q-card-section>
             <div class="text-subtitle1 text-weight-bold text-primary q-mb-sm">
               Registrar / Actualizar Cotización Diaria

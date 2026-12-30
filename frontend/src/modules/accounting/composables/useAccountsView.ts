@@ -17,7 +17,6 @@ export function useAccountsView() {
   const analysisTypes = ref<AnalysisType[]>([]);
   const loading = ref(false);
   const saving = ref(false);
-  const importing = ref(false);
 
   const search = ref('');
   const groupFilter = ref<AccountGroup | null>(null);
@@ -196,28 +195,6 @@ export function useAccountsView() {
     }
   }
 
-  async function handleImportExcel(file: File | null): Promise<void> {
-    if (!file) return;
-    importing.value = true;
-    try {
-      const res = await accountingService.importAccountsExcel(file);
-      notifySuccess(
-        `Importación completada: ${res.created} creadas, ${res.updated} actualizadas${res.errors.length ? `, ${res.errors.length} errores` : ''}.`,
-      );
-      if (res.errors.length > 0) {
-        $q.dialog({
-          title: 'Observaciones de importación',
-          message: res.errors.slice(0, 10).join('\n'),
-        });
-      }
-      await loadAccounts();
-    } catch (error: unknown) {
-      handleError(error);
-    } finally {
-      importing.value = false;
-    }
-  }
-
   watch([groupFilter, typeFilter], () => {
     void loadAccounts();
   });
@@ -232,7 +209,6 @@ export function useAccountsView() {
     analysisTypes,
     loading,
     saving,
-    importing,
     search,
     groupFilter,
     typeFilter,
@@ -248,6 +224,5 @@ export function useAccountsView() {
     saveAccount,
     confirmDelete,
     exportExcel,
-    handleImportExcel,
   };
 }

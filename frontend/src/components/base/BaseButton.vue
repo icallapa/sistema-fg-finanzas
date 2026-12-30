@@ -42,7 +42,7 @@ defineEmits<{
     :round="round"
     :dense="dense"
     :no-caps="noCaps"
-    class="text-weight-bold"
+    class="text-weight-bold q-px-md"
     @click="$emit('click', $event)"
   >
     <template v-for="(_, name) in $slots" :key="name" #[name]="slotProps">

@@ -5,6 +5,7 @@ import BaseDialog from '@/components/base/BaseDialog.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseInput from '@/components/base/BaseInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
+import AccountHelpDialog from './AccountHelpDialog.vue';
 import {
   ACCOUNT_LEVEL_LENGTHS,
   type AnalysisType,
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const formRef = ref<QForm | null>(null);
+const helpOpen = ref(false);
 
 const detectedLevel = computed(() => {
   const len = (props.form.code || '').trim().length;
@@ -74,6 +76,21 @@ async function handleSave(): Promise<void> {
     @update:model-value="emit('update:modelValue', $event)"
     @cancel="emit('cancel')"
   >
+    <template #header-actions>
+      <q-btn
+        icon="help_outline"
+        flat
+        round
+        dense
+        color="info"
+        class="q-mr-xs"
+        aria-label="Ayuda sobre los campos"
+        @click="helpOpen = true"
+      >
+        <q-tooltip>Ayuda sobre los campos</q-tooltip>
+      </q-btn>
+    </template>
+
     <q-form ref="formRef" greedy class="q-gutter-y-sm">
       <div class="row q-col-gutter-md items-center">
         <div class="col-12 col-sm-5">
@@ -109,7 +126,7 @@ async function handleSave(): Promise<void> {
         lazy-rules
       />
 
-      <div class="row q-col-gutter-md">
+      <div class="row q-col-gutter-md q-pb-md">
         <div class="col-12 col-sm-6">
           <BaseSelect
             v-model="form.accountType"
@@ -130,7 +147,7 @@ async function handleSave(): Promise<void> {
         </div>
       </div>
 
-      <div class="row q-col-gutter-md q-pt-xs">
+      <div class="row q-col-gutter-md q-pt-md">
         <div class="col-12 col-sm-4">
           <q-toggle v-model="form.isRevaluable" label="Revaluable (TC/UFV)" color="primary" />
         </div>
@@ -158,4 +175,6 @@ async function handleSave(): Promise<void> {
       <BaseButton label="Guardar" color="primary" icon="save" :loading="loading" @click="handleSave" />
     </template>
   </BaseDialog>
+
+  <AccountHelpDialog v-model="helpOpen" />
 </template>

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue';
 import BasePage from '@/components/base/BasePage.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseInput from '@/components/base/BaseInput.vue';
@@ -12,7 +11,6 @@ const {
   analysisTypes,
   loading,
   saving,
-  importing,
   search,
   groupFilter,
   typeFilter,
@@ -28,21 +26,7 @@ const {
   saveAccount,
   confirmDelete,
   exportExcel,
-  handleImportExcel,
 } = useAccountsView();
-
-const fileInputRef = ref<HTMLInputElement | null>(null);
-
-function triggerImport(): void {
-  fileInputRef.value?.click();
-}
-
-function onFileSelected(event: Event): void {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0] ?? null;
-  void handleImportExcel(file);
-  input.value = '';
-}
 </script>
 
 <template>
@@ -51,7 +35,7 @@ function onFileSelected(event: Event): void {
     subtitle="Estructura jerárquica de 5 niveles para contabilidad financiera"
   >
     <template #actions>
-      <div class="row q-gutter-sm">
+      <div class="row">
         <BaseButton
           v-can="'contabilidad:manage_accounts'"
           label="Nueva Cuenta"
@@ -62,27 +46,11 @@ function onFileSelected(event: Event): void {
           @click="openCreate()"
         />
         <BaseButton
-          v-can="'contabilidad:manage_accounts'"
-          label="Importar Excel"
-          icon="upload_file"
-          color="indigo"
-          outline
-          :loading="importing"
-          @click="triggerImport"
-        />
-        <BaseButton
           label="Exportar Excel"
           icon="download"
           color="positive"
           outline
           @click="exportExcel"
-        />
-        <input
-          ref="fileInputRef"
-          type="file"
-          accept=".xlsx"
-          style="display: none"
-          @change="onFileSelected"
         />
       </div>
     </template>
