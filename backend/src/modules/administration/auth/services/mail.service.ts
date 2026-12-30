@@ -1,4 +1,4 @@
-import { Injectable, Inject, forwardRef } from '@nestjs/common';
+import { BadRequestException, Injectable, Inject, forwardRef } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as nodemailer from 'nodemailer';
 import { ConfigurationsService } from '../../configurations/application/services/configurations.service';
@@ -14,22 +14,24 @@ export class MailService {
   private async getTransporterAndFrom(): Promise<{
     transporter: nodemailer.Transporter;
     from: string;
+    systemName: string;
+    corpName: string;
+    primaryColor: string;
   }> {
     const settings = await this.configurationsService.getSystemSettings();
 
-    const host = settings.smtpHost || this.configService.get<string>('mail.host') || '';
-    const port = settings.smtpHost
-      ? settings.smtpPort
-      : this.configService.get<number>('mail.port') || 587;
-    const user = settings.smtpUser || this.configService.get<string>('mail.user') || '';
-    const pass = settings.smtpPassword || this.configService.get<string>('mail.pass') || '';
-    const from =
-      settings.mailFromEmail ||
-      this.configService.get<string>('mail.from') ||
-      user ||
-      'no-reply@entidad.local';
+    const host = settings.smtpHost.trim();
+    if (!host) {
+      throw new BadRequestException(
+        'No se ha configurado el servidor SMTP. Configure los parámetros de correo en Administración → Configuración.',
+      );
+    }
 
-    const secure = settings.smtpHost ? settings.smtpSecurity === 'ssl' : port === 465;
+    const port = settings.smtpPort || 587;
+    const user = settings.smtpUser.trim();
+    const pass = settings.smtpPassword || '';
+    const from = settings.mailFromEmail.trim() || user || 'no-reply@entidad.local';
+    const secure = settings.smtpSecurity === 'ssl';
 
     const transporter = nodemailer.createTransport({
       host,
@@ -45,19 +47,25 @@ export class MailService {
           }),
     });
 
-    return { transporter, from };
+    return {
+      transporter,
+      from,
+      systemName: settings.systemName || 'Sistema Financiero',
+      corpName: settings.corpName || 'Sistema FG Finanzas',
+      primaryColor: settings.primaryColor || '#029686',
+    };
   }
 
   async sendTestEmail(toEmail: string): Promise<void> {
-    const { transporter, from } = await this.getTransporterAndFrom();
+    const { transporter, from, systemName, primaryColor } = await this.getTransporterAndFrom();
     await transporter.sendMail({
       from,
       to: toEmail,
-      subject: 'Prueba de Configuración SMTP — Sistema Financiero',
+      subject: `Prueba de Configuración SMTP — ${systemName}`,
       html: `
         <div style="font-family: Arial, sans-serif; padding: 20px; color: #333;">
-          <h2 style="color: #029686;">Conexión SMTP exitosa</h2>
-          <p>Este es un correo de prueba enviado desde la configuración administrativa del sistema.</p>
+          <h2 style="color: ${primaryColor};">Conexión SMTP exitosa</h2>
+          <p>Este es un correo de prueba enviado desde la configuración administrativa de <strong>${systemName}</strong>.</p>
           <p style="font-size: 12px; color: #666;">Fecha: ${new Date().toLocaleString('es-BO')}</p>
         </div>
       `,
@@ -66,7 +74,7 @@ export class MailService {
 
   async sendResetPasswordEmail(email: string, firstName: string, token: string): Promise<void> {
     const frontendUrl = this.configService.get<string>('FRONTEND_URL') || 'http://localhost:9000';
-    const { transporter, from } = await this.getTransporterAndFrom();
+    const { transporter, from, systemName, corpName } = await this.getTransporterAndFrom();
     
     // URL de redirección al formulario de restablecimiento en el frontend
     const resetUrl = `${frontendUrl}/login/reset-password?token=${token}`;
@@ -177,7 +185,7 @@ export class MailService {
     <body>
       <div class="container">
         <div class="header">
-          <h1>Sistema de Autenticación</h1>
+          <h1>${systemName}</h1>
         </div>
         <div class="content">
           <div class="greeting">Hola, ${firstName}</div>
@@ -204,7 +212,7 @@ export class MailService {
         <div class="footer">
           Este es un correo generado automáticamente, por favor no respondas a este mensaje.
           <br>
-          © ${new Date().getFullYear()} API de Facturación. Todos los derechos reservados.
+          © ${new Date().getFullYear()} ${corpName}. Todos los derechos reservados.
         </div>
       </div>
     </body>
@@ -220,7 +228,7 @@ export class MailService {
   }
 
   async sendOtpEmail(email: string, firstName: string, code: string): Promise<void> {
-    const { transporter, from } = await this.getTransporterAndFrom();
+    const { transporter, from, corpName } = await this.getTransporterAndFrom();
 
     const htmlContent = `
     <!DOCTYPE html>
@@ -343,7 +351,7 @@ export class MailService {
         <div class="footer">
           Este es un correo generado automáticamente, por favor no respondas a este mensaje.
           <br>
-          © ${new Date().getFullYear()} API de Facturación. Todos los derechos reservados.
+          © ${new Date().getFullYear()} ${corpName}. Todos los derechos reservados.
         </div>
       </div>
     </body>

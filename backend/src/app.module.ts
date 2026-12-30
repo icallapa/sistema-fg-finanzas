@@ -4,7 +4,6 @@ import { TypeOrmModule, TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import databaseConfig from './config/database.config';
-import mailConfig from './config/mail.config';
 import { AuditInterceptor } from './common/interceptors/audit.interceptor';
 import { UsersModule } from './modules/administration/users/users.module';
 import { RolesModule } from './modules/administration/roles/roles.module';
@@ -28,7 +27,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      load: [databaseConfig, mailConfig],
+      load: [databaseConfig],
     }),
 // ... (omitting some lines for clarity, but I will provide the full block)
 

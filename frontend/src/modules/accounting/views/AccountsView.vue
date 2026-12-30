@@ -48,7 +48,7 @@ function onFileSelected(event: Event): void {
 <template>
   <BasePage
     title="Plan de Cuentas"
-    subtitle="Estructura jerárquica de 5 niveles (1-1-1-2-2) para contabilidad financiera"
+    subtitle="Estructura jerárquica de 5 niveles para contabilidad financiera"
   >
     <template #actions>
       <div class="row q-gutter-sm">
@@ -88,7 +88,7 @@ function onFileSelected(event: Event): void {
     </template>
 
     <!-- Filtros -->
-    <q-card flat bordered class="q-mb-md shadow-1 rounded-borders">
+    <q-card flat bordered class="shadow-1 rounded-borders">
       <q-card-section>
         <div class="row q-col-gutter-md items-center">
           <div class="col-12 col-sm-5">
