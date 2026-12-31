@@ -12,6 +12,7 @@ const {
   promptNewYear,
   setCurrentYear,
   togglePeriodStatus,
+  formatDate,
 } = useFiscalYearsView();
 </script>
 
@@ -32,7 +33,7 @@ const {
       />
     </template>
 
-    <q-card flat bordered class="q-mb-md shadow-1">
+    <q-card flat bordered class="shadow-1">
       <q-card-section class="row q-col-gutter-md items-center">
         <div class="col-12 col-sm-5">
           <BaseSelect
@@ -69,7 +70,7 @@ const {
       <q-spinner-dots color="primary" size="40px" />
     </div>
 
-    <div v-else-if="selectedYear" class="row q-col-gutter-md">
+    <div v-else-if="selectedYear" class="row ">
       <div
         v-for="period in selectedYear.periods || []"
         :key="period.id"
@@ -82,14 +83,14 @@ const {
               <q-chip
                 :color="period.status === 'CLOSED' ? 'red-1' : period.status === 'REOPENED' ? 'orange-1' : 'green-1'"
                 :text-color="period.status === 'CLOSED' ? 'negative' : period.status === 'REOPENED' ? 'warning' : 'positive'"
-                size="sm"
                 class="text-weight-bold"
+                size="sm"
               >
                 {{ period.status === 'CLOSED' ? 'Cerrado' : period.status === 'REOPENED' ? 'Reabierto' : 'Abierto' }}
               </q-chip>
             </div>
             <div class="text-caption text-grey-7">
-              {{ period.startDate }} al {{ period.endDate }}
+              {{ formatDate(period.startDate) }} al {{ formatDate(period.endDate) }}
             </div>
           </q-card-section>
           <q-separator />

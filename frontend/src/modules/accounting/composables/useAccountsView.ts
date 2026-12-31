@@ -4,6 +4,7 @@ import {
   ACCOUNT_LEVEL_LENGTHS,
   type Account,
   type AccountGroup,
+  type AccountStructureLevel,
   type AccountType,
   type AnalysisType,
   type CreateAccountPayload,
@@ -15,6 +16,7 @@ export function useAccountsView() {
   const $q = useQuasar();
   const accounts = ref<Account[]>([]);
   const analysisTypes = ref<AnalysisType[]>([]);
+  const structureLevels = ref<AccountStructureLevel[]>([]);
   const loading = ref(false);
   const saving = ref(false);
 
@@ -75,17 +77,29 @@ export function useAccountsView() {
 
   async function loadAnalysisTypes(): Promise<void> {
     try {
-      analysisTypes.value = await accountingService.getAnalysisTypes();
+      const [ats, struct] = await Promise.all([
+        accountingService.getAnalysisTypes(),
+        accountingService.getAccountStructure(),
+      ]);
+      analysisTypes.value = ats;
+      structureLevels.value = struct;
     } catch {
       analysisTypes.value = [];
     }
   }
 
-  function suggestNextChildCode(parent: Account): string {
-    const nextLevelIdx = parent.level; // level is 1-based, index of next level is parent.level
-    if (nextLevelIdx >= ACCOUNT_LEVEL_LENGTHS.length) return parent.code;
+  const levelLengths = computed(() =>
+    structureLevels.value.length > 0
+      ? structureLevels.value.map((l) => l.cumulativeLength)
+      : [...ACCOUNT_LEVEL_LENGTHS],
+  );
 
-    const targetLen = ACCOUNT_LEVEL_LENGTHS[nextLevelIdx];
+  function suggestNextChildCode(parent: Account): string {
+    const lengths = levelLengths.value;
+    const nextLevelIdx = parent.level; // level is 1-based, index of next level is parent.level
+    if (nextLevelIdx >= lengths.length) return parent.code;
+
+    const targetLen = lengths[nextLevelIdx]!;
     const segmentLen = targetLen - parent.code.length;
 
     const siblings = accounts.value
@@ -101,7 +115,8 @@ export function useAccountsView() {
     isEditing.value = false;
     editingId.value = null;
     const suggestedCode = parent ? suggestNextChildCode(parent) : '';
-    const isLeaf = suggestedCode.length === 7;
+    const maxLen = levelLengths.value[levelLengths.value.length - 1] ?? 7;
+    const isLeaf = suggestedCode.length === maxLen;
     form.value = {
       code: suggestedCode,
       name: '',
@@ -207,6 +222,7 @@ export function useAccountsView() {
   return {
     accounts,
     analysisTypes,
+    structureLevels,
     loading,
     saving,
     search,

@@ -2,6 +2,7 @@ import { apiClient } from '@/core/http/api.client';
 import type {
   Account,
   AccountImportResult,
+  AccountStructureLevel,
   AccountingOperationTemplate,
   AccountingPeriod,
   AccountingReportQuery,
@@ -29,6 +30,7 @@ import type {
   RunFiscalYearClosingPayload,
   RunRevaluationPayload,
   TrialBalanceResponse,
+  UpdateAccountStructurePayload,
   VoucherType,
 } from '@/models';
 
@@ -86,9 +88,26 @@ class AccountingService {
     name: string;
     symbol: string;
     isBase?: boolean;
+    isActive?: boolean;
   }): Promise<Currency> {
     const res = await apiClient.post<Currency>('/accounting/currencies', payload);
     return res.data;
+  }
+
+  async updateCurrency(
+    id: string,
+    payload: {
+      name?: string;
+      symbol?: string;
+      isActive?: boolean;
+    },
+  ): Promise<Currency> {
+    const res = await apiClient.patch<Currency>(`/accounting/currencies/${id}`, payload);
+    return res.data;
+  }
+
+  async deleteCurrency(id: string): Promise<void> {
+    await apiClient.delete(`/accounting/currencies/${id}`);
   }
 
   async getExchangeRates(currencyId?: string): Promise<ExchangeRate[]> {
@@ -107,6 +126,10 @@ class AccountingService {
   }): Promise<ExchangeRate> {
     const res = await apiClient.post<ExchangeRate>('/accounting/exchange-rates', payload);
     return res.data;
+  }
+
+  async deleteExchangeRate(id: string): Promise<void> {
+    await apiClient.delete(`/accounting/exchange-rates/${id}`);
   }
 
   // --- Gestiones y Períodos ---
@@ -147,6 +170,7 @@ class AccountingService {
     code: string;
     name: string;
     numberingMode: NumberingMode;
+    isActive?: boolean;
   }): Promise<VoucherType> {
     const res = await apiClient.post<VoucherType>('/accounting/voucher-types', payload);
     return res.data;
@@ -160,6 +184,10 @@ class AccountingService {
     return res.data;
   }
 
+  async deleteVoucherType(id: string): Promise<void> {
+    await apiClient.delete(`/accounting/voucher-types/${id}`);
+  }
+
   async getAnalysisTypes(): Promise<AnalysisType[]> {
     const res = await apiClient.get<AnalysisType[]>('/accounting/analysis-types');
     return res.data;
@@ -169,17 +197,39 @@ class AccountingService {
     code: string;
     name: string;
     description?: string;
+    isActive?: boolean;
   }): Promise<AnalysisType> {
     const res = await apiClient.post<AnalysisType>('/accounting/analysis-types', payload);
     return res.data;
+  }
+
+  async updateAnalysisType(
+    id: string,
+    payload: Partial<{ name: string; description?: string; isActive: boolean }>,
+  ): Promise<AnalysisType> {
+    const res = await apiClient.patch<AnalysisType>(`/accounting/analysis-types/${id}`, payload);
+    return res.data;
+  }
+
+  async deleteAnalysisType(id: string): Promise<void> {
+    await apiClient.delete(`/accounting/analysis-types/${id}`);
   }
 
   async createAnalysisConcept(payload: {
     analysisTypeId: string;
     code: string;
     name: string;
+    isActive?: boolean;
   }): Promise<AnalysisConcept> {
     const res = await apiClient.post<AnalysisConcept>('/accounting/analysis-concepts', payload);
+    return res.data;
+  }
+
+  async updateAnalysisConcept(
+    id: string,
+    payload: Partial<{ name: string; isActive: boolean }>,
+  ): Promise<AnalysisConcept> {
+    const res = await apiClient.patch<AnalysisConcept>(`/accounting/analysis-concepts/${id}`, payload);
     return res.data;
   }
 
@@ -364,6 +414,22 @@ class AccountingService {
   ): Promise<FiscalYearClosingExecutionResult> {
     const res = await apiClient.post<FiscalYearClosingExecutionResult>(
       '/accounting/processes/fiscal-year-close',
+      payload,
+    );
+    return res.data;
+  }
+
+  // --- Estructura Oficial del Plan de Cuentas ---
+  async getAccountStructure(): Promise<AccountStructureLevel[]> {
+    const res = await apiClient.get<AccountStructureLevel[]>('/accounting/account-structure');
+    return res.data;
+  }
+
+  async updateAccountStructure(
+    payload: UpdateAccountStructurePayload,
+  ): Promise<AccountStructureLevel[]> {
+    const res = await apiClient.put<AccountStructureLevel[]>(
+      '/accounting/account-structure',
       payload,
     );
     return res.data;

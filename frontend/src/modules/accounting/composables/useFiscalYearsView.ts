@@ -79,10 +79,23 @@ export function useFiscalYearsView() {
     }
   }
 
+  const statusLabels: Record<PeriodStatus, string> = {
+    OPEN: 'Abierto',
+    CLOSED: 'Cerrado',
+    REOPENED: 'Reabierto',
+  };
+
+  function formatDate(iso: string): string {
+    if (!iso) return '';
+    const parts = iso.slice(0, 10).split('-');
+    if (parts.length !== 3) return iso;
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+
   async function togglePeriodStatus(period: AccountingPeriod, nextStatus: PeriodStatus): Promise<void> {
     try {
       await accountingService.updatePeriodStatus(period.id, nextStatus);
-      notifySuccess(`Período "${period.name}" actualizado a ${nextStatus}`);
+      notifySuccess(`Período "${period.name}" actualizado a ${statusLabels[nextStatus]}`);
       await loadFiscalYears();
     } catch (error: unknown) {
       handleError(error);
@@ -102,5 +115,6 @@ export function useFiscalYearsView() {
     promptNewYear,
     setCurrentYear,
     togglePeriodStatus,
+    formatDate,
   };
 }

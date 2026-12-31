@@ -1,33 +1,74 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import BasePage from '@/components/base/BasePage.vue';
+import BaseTable from '@/components/base/BaseTable.vue';
+import BaseDialog from '@/components/base/BaseDialog.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseInput from '@/components/base/BaseInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
-import { useAccountingParametersView } from '../composables/useAccountingParametersView';
+import type { AnalysisType, VoucherType } from '@/models';
+import {
+  useAccountingParametersView,
+  type ConceptRow,
+} from '../composables/useAccountingParametersView';
 
 const {
   activeTab,
   voucherTypes,
   analysisTypes,
+  conceptRows,
+  structureLevels,
+  computedStructureLevels,
+  structurePattern,
+  loading,
+  savingStructure,
+  filterAnalysisTypeId,
+  analysisTypeOptions,
+  voucherTypeColumns,
+  analysisTypeColumns,
+  conceptColumns,
+  vtDialogOpen,
+  editingVtId,
+  vtFormRef,
   vtForm,
+  atDialogOpen,
+  editingAtId,
+  atFormRef,
   atForm,
+  conceptDialogOpen,
+  editingConceptId,
+  conceptFormRef,
   conceptForm,
-  createVoucherType,
-  toggleNumberingMode,
-  createAnalysisType,
-  createConcept,
-  deleteConcept,
+  loadAll,
+  openCreateVt,
+  openEditVt,
+  saveVt,
+  confirmDeleteVt,
+  openCreateAt,
+  openEditAt,
+  saveAt,
+  confirmDeleteAt,
+  openCreateConcept,
+  openEditConcept,
+  saveConcept,
+  confirmDeleteConcept,
+  addStructureLevel,
+  removeLastStructureLevel,
+  saveAccountStructure,
 } = useAccountingParametersView();
+
+void vtFormRef;
+void atFormRef;
+void conceptFormRef;
 
 const numberingOptions = [
   { label: 'Reinicio Mensual', value: 'MONTHLY' },
   { label: 'Reinicio Anual', value: 'ANNUAL' },
 ];
 
-const analysisTypeOptions = computed(() =>
-  analysisTypes.value.map((t) => ({ label: `${t.code} — ${t.name}`, value: t.id })),
-);
+const accountTypeOptions = [
+  { label: 'Título (Agrupación)', value: 'TITLE' },
+  { label: 'Movimiento (Analítica)', value: 'MOVEMENT' },
+];
 </script>
 
 <template>
@@ -44,182 +85,371 @@ const analysisTypeOptions = computed(() =>
         align="left"
       >
         <q-tab name="voucher-types" icon="receipt_long" label="Tipos de Comprobante" />
-        <q-tab name="analysis" icon="hub" label="Análisis Adicional" />
+        <q-tab name="analysis" icon="hub" label="Tipos de Análisis" />
+        <q-tab name="concepts" icon="category" label="Conceptos de Análisis" />
         <q-tab name="structure" icon="account_tree" label="Estructura de Cuentas" />
       </q-tabs>
 
       <q-separator />
 
       <q-tab-panels v-model="activeTab" animated>
-        <!-- TIPOS DE COMPROBANTE -->
-        <q-tab-panel name="voucher-types">
-          <div class="row q-col-gutter-md q-mb-md items-end">
-            <div class="col-12 col-sm-2">
-              <BaseInput v-model="vtForm.code" label="Código" placeholder="REC" />
+        <!-- TAB 1: TIPOS DE COMPROBANTE -->
+        <q-tab-panel name="voucher-types" class="q-pa-none">
+          <BaseTable
+            :columns="voucherTypeColumns"
+            :rows="(voucherTypes as unknown as Record<string, unknown>[])"
+            :loading="loading"
+            :total-rows="voucherTypes.length"
+            :show-edit="true"
+            :show-delete="true"
+            :show-export-pdf="false"
+            :show-export-excel="false"
+            add-permission="contabilidad:manage_parameters"
+            edit-permission="contabilidad:manage_parameters"
+            delete-permission="contabilidad:manage_parameters"
+            flat
+            @request="loadAll"
+            @add="openCreateVt"
+            @edit="(row) => openEditVt(row as unknown as VoucherType)"
+            @delete="(row) => confirmDeleteVt(row as unknown as VoucherType)"
+          >
+            <template #body-cell-code="props">
+              <q-td :props="props">
+                <span class="text-weight-bold text-primary">{{ props.row.code }}</span>
+              </q-td>
+            </template>
+
+            <template #body-cell-numberingMode="props">
+              <q-td :props="props" class="text-center">
+                <q-badge color="teal-1" text-color="primary">
+                  {{ props.row.numberingMode === 'MONTHLY' ? 'Mensual' : 'Anual' }}
+                </q-badge>
+              </q-td>
+            </template>
+
+            <template #body-cell-isActive="props">
+              <q-td :props="props" class="text-center">
+                <q-badge :color="props.row.isActive ? 'positive' : 'grey'">
+                  {{ props.row.isActive ? 'Activo' : 'Inactivo' }}
+                </q-badge>
+              </q-td>
+            </template>
+          </BaseTable>
+        </q-tab-panel>
+
+        <!-- TAB 2: TIPOS DE ANALISIS -->
+        <q-tab-panel name="analysis" class="q-pa-none">
+          <BaseTable
+            :columns="analysisTypeColumns"
+            :rows="(analysisTypes as unknown as Record<string, unknown>[])"
+            :loading="loading"
+            :total-rows="analysisTypes.length"
+            :show-edit="true"
+            :show-delete="true"
+            :show-export-pdf="false"
+            :show-export-excel="false"
+            add-permission="contabilidad:manage_parameters"
+            edit-permission="contabilidad:manage_parameters"
+            delete-permission="contabilidad:manage_parameters"
+            flat
+            @request="loadAll"
+            @add="openCreateAt"
+            @edit="(row) => openEditAt(row as unknown as AnalysisType)"
+            @delete="(row) => confirmDeleteAt(row as unknown as AnalysisType)"
+          >
+            <template #body-cell-code="props">
+              <q-td :props="props">
+                <span class="text-weight-bold text-primary">{{ props.row.code }}</span>
+              </q-td>
+            </template>
+
+            <template #body-cell-isActive="props">
+              <q-td :props="props" class="text-center">
+                <q-badge :color="props.row.isActive ? 'positive' : 'grey'">
+                  {{ props.row.isActive ? 'Activo' : 'Inactivo' }}
+                </q-badge>
+              </q-td>
+            </template>
+          </BaseTable>
+        </q-tab-panel>
+
+        <!-- TAB 3: CONCEPTOS DE ANALISIS -->
+        <q-tab-panel name="concepts" class="q-pa-none">
+          <BaseTable
+            :columns="conceptColumns"
+            :rows="(conceptRows as unknown as Record<string, unknown>[])"
+            :loading="loading"
+            :total-rows="conceptRows.length"
+            :show-edit="true"
+            :show-delete="true"
+            :show-export-pdf="false"
+            :show-export-excel="false"
+            add-permission="contabilidad:manage_parameters"
+            edit-permission="contabilidad:manage_parameters"
+            delete-permission="contabilidad:manage_parameters"
+            flat
+            @request="loadAll"
+            @add="openCreateConcept"
+            @edit="(row) => openEditConcept(row as unknown as ConceptRow)"
+            @delete="(row) => confirmDeleteConcept(row as unknown as ConceptRow)"
+          >
+            <template #top-buttons>
+              <div style="min-width: 240px">
+                <BaseSelect
+                  v-model="filterAnalysisTypeId"
+                  label="Filtrar por Tipo de Análisis"
+                  :options="analysisTypeOptions"
+                  emit-value
+                  map-options
+                  clearable
+                />
+              </div>
+            </template>
+
+            <template #body-cell-analysisType="props">
+              <q-td :props="props">
+                <span class="text-weight-medium">{{ props.row.analysisTypeCode }}</span>
+                <span class="text-caption text-grey-6 q-ml-xs">{{ props.row.analysisTypeName }}</span>
+              </q-td>
+            </template>
+
+            <template #body-cell-code="props">
+              <q-td :props="props">
+                <span class="text-weight-bold text-primary">{{ props.row.code }}</span>
+              </q-td>
+            </template>
+
+            <template #body-cell-isActive="props">
+              <q-td :props="props" class="text-center">
+                <q-badge :color="props.row.isActive ? 'positive' : 'grey'">
+                  {{ props.row.isActive ? 'Activo' : 'Inactivo' }}
+                </q-badge>
+              </q-td>
+            </template>
+          </BaseTable>
+        </q-tab-panel>
+
+        <!-- TAB 4: ESTRUCTURA DEL PLAN DE CUENTAS -->
+        <q-tab-panel name="structure">
+          <div class="row items-center justify-between q-mb-md">
+            <div>
+              <div class="text-subtitle1 text-weight-bold text-primary">
+                Estructura Oficial del Plan de Cuentas ({{ computedStructureLevels.length }} Niveles: {{ structurePattern || '1-1-1-2-1' }})
+              </div>
+              <div class="text-caption text-grey-7">
+                Ajuste la cantidad de dígitos por segmento, nombres y tipo por defecto. El Nivel 1 siempre usa 1 dígito para clasificar el grupo contable.
+              </div>
             </div>
-            <div class="col-12 col-sm-5">
-              <BaseInput v-model="vtForm.name" label="Descripción" placeholder="Comprobante de Recaudación" />
-            </div>
-            <div class="col-12 col-sm-3">
-              <BaseSelect
-                v-model="vtForm.numberingMode"
-                label="Numeración"
-                :options="numberingOptions"
-                emit-value
-                map-options
-              />
-            </div>
-            <div class="col-12 col-sm-2">
+            <div class="row q-gutter-sm">
               <BaseButton
                 v-can="'contabilidad:manage_parameters'"
-                label="Agregar"
+                label="Agregar Nivel"
                 icon="add"
+                color="primary"
+                outline
+                :disable="structureLevels.length >= 7"
+                @click="addStructureLevel"
+              />
+              <BaseButton
+                v-can="'contabilidad:manage_parameters'"
+                label="Quitar Último"
+                icon="remove"
+                color="negative"
+                outline
+                :disable="structureLevels.length <= 2"
+                @click="removeLastStructureLevel"
+              />
+              <BaseButton
+                v-can="'contabilidad:manage_parameters'"
+                label="Guardar Estructura"
+                icon="save"
                 color="primary"
                 unelevated
                 :flat="false"
-                @click="createVoucherType"
+                :loading="savingStructure"
+                @click="saveAccountStructure"
               />
             </div>
           </div>
 
-          <q-markup-table flat dense separator="horizontal">
-            <thead>
-              <tr>
-                <th class="text-left">Código</th>
-                <th class="text-left">Descripción</th>
-                <th class="text-center">Numeración</th>
-                <th class="text-center">Acción</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="vt in voucherTypes" :key="vt.id">
-                <td class="text-weight-bold text-primary">{{ vt.code }}</td>
-                <td>{{ vt.name }}</td>
-                <td class="text-center">
-                  <q-badge color="teal-1" text-color="primary">
-                    {{ vt.numberingMode === 'MONTHLY' ? 'Mensual' : 'Anual' }}
-                  </q-badge>
-                </td>
-                <td class="text-center">
-                  <BaseButton
-                    v-can="'contabilidad:manage_parameters'"
-                    label="Alternar Mensual/Anual"
-                    size="sm"
-                    flat
-                    color="indigo"
-                    @click="toggleNumberingMode(vt)"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </q-markup-table>
-        </q-tab-panel>
-
-        <!-- ANÁLISIS ADICIONAL -->
-        <q-tab-panel name="analysis">
-          <div class="row q-col-gutter-md">
-            <div class="col-12 col-md-5">
-              <div class="text-subtitle2 text-weight-bold q-mb-sm">Nuevo Tipo de Análisis</div>
-              <div class="q-gutter-y-sm">
-                <BaseInput v-model="atForm.code" label="Código" placeholder="CC" />
-                <BaseInput v-model="atForm.name" label="Nombre" placeholder="Centros de Costo" />
-                <BaseInput v-model="atForm.description" label="Descripción" />
-                <BaseButton
-                  v-can="'contabilidad:manage_parameters'"
-                  label="Crear Tipo"
-                  icon="add"
-                  color="primary"
-                  @click="createAnalysisType"
-                />
-              </div>
-            </div>
-
-            <div class="col-12 col-md-7">
-              <div class="text-subtitle2 text-weight-bold q-mb-sm">Agregar Concepto</div>
-              <div class="row q-col-gutter-sm q-mb-md items-end">
-                <div class="col-12 col-sm-4">
-                  <BaseSelect
-                    v-model="conceptForm.analysisTypeId"
-                    label="Tipo"
-                    :options="analysisTypeOptions"
-                    emit-value
-                    map-options
-                  />
-                </div>
-                <div class="col-12 col-sm-3">
-                  <BaseInput v-model="conceptForm.code" label="Código" placeholder="CC-01" />
-                </div>
-                <div class="col-12 col-sm-3">
-                  <BaseInput v-model="conceptForm.name" label="Concepto" placeholder="Gerencia" />
-                </div>
-                <div class="col-12 col-sm-2">
-                  <BaseButton
-                    v-can="'contabilidad:manage_parameters'"
-                    icon="add"
-                    color="primary"
-                    round
-                    @click="createConcept"
-                  />
-                </div>
-              </div>
-
-              <q-list bordered separator class="rounded-borders">
-                <q-expansion-item
-                  v-for="at in analysisTypes"
-                  :key="at.id"
-                  :label="`${at.code} — ${at.name}`"
-                  :caption="`${at.concepts?.length || 0} concepto(s)`"
-                  default-opened
-                >
-                  <q-list dense separator>
-                    <q-item v-for="c in at.concepts || []" :key="c.id">
-                      <q-item-section>
-                        <q-item-label>{{ c.code }} — {{ c.name }}</q-item-label>
-                      </q-item-section>
-                      <q-item-section side>
-                        <BaseButton
-                          v-can="'contabilidad:manage_parameters'"
-                          icon="delete_outline"
-                          color="negative"
-                          flat
-                          round
-                          size="sm"
-                          @click="deleteConcept(c.id)"
-                        />
-                      </q-item-section>
-                    </q-item>
-                  </q-list>
-                </q-expansion-item>
-              </q-list>
-            </div>
-          </div>
-        </q-tab-panel>
-
-        <!-- ESTRUCTURA 1-1-1-2-2 -->
-        <q-tab-panel name="structure">
-          <div class="text-subtitle1 text-weight-bold text-primary q-mb-sm">
-            Estructura Oficial del Plan de Cuentas (5 Niveles: 1-1-1-2-2)
-          </div>
           <q-markup-table flat bordered dense>
             <thead>
-              <tr>
-                <th>Nivel</th>
-                <th>Dígitos del Segmento</th>
-                <th>Longitud Acumulada</th>
-                <th>Tipo por Defecto</th>
-                <th>Ejemplo</th>
+              <tr class="bg-grey-2">
+                <th class="text-center">Nivel</th>
+                <th class="text-left">Nombre del Nivel</th>
+                <th class="text-center" style="width: 140px">Dígitos Segmento</th>
+                <th class="text-center">Long. Acumulada</th>
+                <th class="text-left" style="width: 210px">Tipo por Defecto</th>
+                <th class="text-left">Ejemplo Código</th>
+                <th class="text-left">Ejemplo Nombre</th>
               </tr>
             </thead>
             <tbody>
-              <tr><td>Nivel 1</td><td>1</td><td>1</td><td>Título (Grupo)</td><td><code>1</code> — ACTIVO</td></tr>
-              <tr><td>Nivel 2</td><td>1</td><td>2</td><td>Título (Rubro)</td><td><code>11</code> — ACTIVO CORRIENTE</td></tr>
-              <tr><td>Nivel 3</td><td>1</td><td>3</td><td>Título (Subrubro)</td><td><code>111</code> — ACTIVO DISPONIBLE</td></tr>
-              <tr><td>Nivel 4</td><td>2</td><td>5</td><td>Título (Cuenta Mayor)</td><td><code>11101</code> — CAJA</td></tr>
-              <tr><td>Nivel 5</td><td>2</td><td>7</td><td>Movimiento (Analítica)</td><td><code>1110101</code> — Caja Moneda Nacional</td></tr>
+              <tr v-for="(lvl, idx) in structureLevels" :key="idx">
+                <td class="text-center text-weight-bold text-primary">
+                  Nivel {{ idx + 1 }}
+                </td>
+                <td>
+                  <q-input v-model="lvl.name" dense outlined />
+                </td>
+                <td class="text-center">
+                  <q-input
+                    v-model.number="lvl.segmentDigits"
+                    type="number"
+                    min="1"
+                    max="4"
+                    dense
+                    outlined
+                    :disable="idx === 0"
+                    input-class="text-center"
+                  />
+                </td>
+                <td class="text-center text-weight-bold">
+                  {{ computedStructureLevels[idx]?.cumulativeLength }}
+                </td>
+                <td>
+                  <q-select
+                    v-model="lvl.defaultType"
+                    :options="accountTypeOptions"
+                    emit-value
+                    map-options
+                    dense
+                    outlined
+                  />
+                </td>
+                <td>
+                  <q-input v-model="lvl.exampleCode" dense outlined placeholder="ej. 11101" />
+                </td>
+                <td>
+                  <q-input v-model="lvl.exampleName" dense outlined placeholder="ej. CAJA" />
+                </td>
+              </tr>
             </tbody>
           </q-markup-table>
         </q-tab-panel>
       </q-tab-panels>
     </q-card>
+
+    <!-- MODAL TIPO DE COMPROBANTE -->
+    <BaseDialog
+      v-model="vtDialogOpen"
+      :title="editingVtId ? 'Editar Tipo de Comprobante' : 'Nuevo Tipo de Comprobante'"
+      :confirm-label="editingVtId ? 'Actualizar' : 'Guardar'"
+      :persistent="true"
+      max-width="520px"
+      @save="saveVt"
+    >
+      <q-form ref="vtFormRef" class="row q-col-gutter-md" @submit.prevent="saveVt">
+        <div class="col-12 col-sm-4">
+          <BaseInput
+            v-model="vtForm.code"
+            label="Código *"
+            placeholder="REC"
+            :disable="!!editingVtId"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12 col-sm-8">
+          <BaseInput
+            v-model="vtForm.name"
+            label="Descripción *"
+            placeholder="Comprobante de Recaudación"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12 col-sm-8">
+          <BaseSelect
+            v-model="vtForm.numberingMode"
+            label="Numeración *"
+            :options="numberingOptions"
+            emit-value
+            map-options
+          />
+        </div>
+        <div class="col-12 col-sm-4 flex items-center">
+          <q-toggle v-model="vtForm.isActive" label="Activo" color="primary" />
+        </div>
+      </q-form>
+    </BaseDialog>
+
+    <!-- MODAL TIPO DE ANALISIS -->
+    <BaseDialog
+      v-model="atDialogOpen"
+      :title="editingAtId ? 'Editar Tipo de Análisis' : 'Nuevo Tipo de Análisis'"
+      :confirm-label="editingAtId ? 'Actualizar' : 'Guardar'"
+      :persistent="true"
+      max-width="520px"
+      @save="saveAt"
+    >
+      <q-form ref="atFormRef" class="row q-col-gutter-md" @submit.prevent="saveAt">
+        <div class="col-12 col-sm-4">
+          <BaseInput
+            v-model="atForm.code"
+            label="Código *"
+            placeholder="CC"
+            :disable="!!editingAtId"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12 col-sm-8">
+          <BaseInput
+            v-model="atForm.name"
+            label="Nombre *"
+            placeholder="Centros de Costo"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12">
+          <BaseInput v-model="atForm.description" label="Descripción (Opcional)" />
+        </div>
+        <div class="col-12">
+          <q-toggle v-model="atForm.isActive" label="Activo" color="primary" />
+        </div>
+      </q-form>
+    </BaseDialog>
+
+    <!-- MODAL CONCEPTO DE ANALISIS -->
+    <BaseDialog
+      v-model="conceptDialogOpen"
+      :title="editingConceptId ? 'Editar Concepto de Análisis' : 'Nuevo Concepto de Análisis'"
+      :confirm-label="editingConceptId ? 'Actualizar' : 'Guardar'"
+      :persistent="true"
+      max-width="520px"
+      @save="saveConcept"
+    >
+      <q-form ref="conceptFormRef" class="row q-col-gutter-md" @submit.prevent="saveConcept">
+        <div class="col-12">
+          <BaseSelect
+            v-model="conceptForm.analysisTypeId"
+            label="Tipo de Análisis *"
+            :options="analysisTypeOptions"
+            emit-value
+            map-options
+            :disable="!!editingConceptId"
+            :rules="[(v: string) => !!v || 'Seleccione un tipo']"
+          />
+        </div>
+        <div class="col-12 col-sm-4">
+          <BaseInput
+            v-model="conceptForm.code"
+            label="Código *"
+            placeholder="CC-01"
+            :disable="!!editingConceptId"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12 col-sm-8">
+          <BaseInput
+            v-model="conceptForm.name"
+            label="Nombre *"
+            placeholder="Gerencia General"
+            :rules="[(v: string) => !!v?.trim() || 'Obligatorio']"
+          />
+        </div>
+        <div class="col-12">
+          <q-toggle v-model="conceptForm.isActive" label="Activo" color="primary" />
+        </div>
+      </q-form>
+    </BaseDialog>
   </BasePage>
 </template>

@@ -8,6 +8,7 @@ import { VoucherType } from './domain/entities/voucher-type.entity';
 import { AnalysisType } from './domain/entities/analysis-type.entity';
 import { AnalysisConcept } from './domain/entities/analysis-concept.entity';
 import { Account } from './domain/entities/account.entity';
+import { AccountStructureLevel } from './domain/entities/account-structure-level.entity';
 import { AccountingVoucher } from './domain/entities/accounting-voucher.entity';
 import { AccountingVoucherLine } from './domain/entities/accounting-voucher-line.entity';
 import { AccountingOperationTemplate } from './domain/entities/accounting-operation-template.entity';
@@ -43,6 +44,7 @@ import { AuthorizationsModule } from '../administration/authorizations/authoriza
       AnalysisType,
       AnalysisConcept,
       Account,
+      AccountStructureLevel,
       AccountingVoucher,
       AccountingVoucherLine,
       AccountingOperationTemplate,

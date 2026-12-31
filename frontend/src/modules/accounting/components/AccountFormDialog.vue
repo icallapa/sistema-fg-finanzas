@@ -8,6 +8,7 @@ import BaseSelect from '@/components/base/BaseSelect.vue';
 import AccountHelpDialog from './AccountHelpDialog.vue';
 import {
   ACCOUNT_LEVEL_LENGTHS,
+  type AccountStructureLevel,
   type AnalysisType,
   type CreateAccountPayload,
 } from '@/models';
@@ -19,6 +20,7 @@ const props = defineProps<{
   loading: boolean;
   form: CreateAccountPayload;
   analysisTypes: AnalysisType[];
+  structureLevels?: AccountStructureLevel[];
 }>();
 
 const emit = defineEmits<{
@@ -30,9 +32,21 @@ const emit = defineEmits<{
 const formRef = ref<QForm | null>(null);
 const helpOpen = ref(false);
 
+const activeLengths = computed(() =>
+  props.structureLevels && props.structureLevels.length > 0
+    ? props.structureLevels.map((l) => l.cumulativeLength)
+    : [...ACCOUNT_LEVEL_LENGTHS],
+);
+
+const structurePattern = computed(() =>
+  props.structureLevels && props.structureLevels.length > 0
+    ? props.structureLevels.map((l) => l.segmentDigits).join('-')
+    : '1-1-1-2-2',
+);
+
 const detectedLevel = computed(() => {
   const len = (props.form.code || '').trim().length;
-  const idx = (ACCOUNT_LEVEL_LENGTHS as readonly number[]).indexOf(len);
+  const idx = activeLengths.value.indexOf(len);
   return idx === -1 ? null : idx + 1;
 });
 
@@ -55,8 +69,8 @@ const analysisOptions = computed(() =>
 const codeRules = [
   (val: string) => (!!val && /^\d+$/.test(val.trim())) || 'Solo dígitos numéricos',
   (val: string) =>
-    (ACCOUNT_LEVEL_LENGTHS as readonly number[]).includes(val.trim().length) ||
-    'Estructura 1-1-1-2-2: debe tener 1, 2, 3, 5 o 7 dígitos',
+    activeLengths.value.includes(val.trim().length) ||
+    `Estructura ${structurePattern.value}: debe tener ${activeLengths.value.join(', ')} dígitos`,
 ];
 
 const requiredRule = [(val: string) => (!!val && val.trim().length > 0) || 'Campo requerido'];
@@ -110,10 +124,10 @@ async function handleSave(): Promise<void> {
             text-color="primary"
             class="q-pa-sm text-weight-bold"
           >
-            Nivel {{ detectedLevel }} de 5 (Estructura 1-1-1-2-2)
+            Nivel {{ detectedLevel }} de {{ activeLengths.length }} (Estructura {{ structurePattern }})
           </q-badge>
           <div v-else class="text-caption text-grey-6">
-            Niveles válidos: 1, 2, 3, 5 o 7 dígitos (ej. 1 → 11 → 111 → 11101 → 1110101)
+            Niveles válidos ({{ structurePattern }}): {{ activeLengths.join(', ') }} dígitos
           </div>
         </div>
       </div>

@@ -23,6 +23,7 @@ import { VoucherType } from '../modules/accounting/domain/entities/voucher-type.
 import { AnalysisType } from '../modules/accounting/domain/entities/analysis-type.entity';
 import { AnalysisConcept } from '../modules/accounting/domain/entities/analysis-concept.entity';
 import { Account } from '../modules/accounting/domain/entities/account.entity';
+import { AccountStructureLevel } from '../modules/accounting/domain/entities/account-structure-level.entity';
 import { AccountingVoucher } from '../modules/accounting/domain/entities/accounting-voucher.entity';
 import { AccountingVoucherLine } from '../modules/accounting/domain/entities/accounting-voucher-line.entity';
 import { AccountingOperationTemplate } from '../modules/accounting/domain/entities/accounting-operation-template.entity';
@@ -72,6 +73,7 @@ export const dataSourceOptions: DataSourceOptions = {
     AnalysisType,
     AnalysisConcept,
     Account,
+    AccountStructureLevel,
     AccountingVoucher,
     AccountingVoucherLine,
     AccountingOperationTemplate,

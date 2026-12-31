@@ -410,3 +410,25 @@ export interface FiscalYearClosingExecutionResult {
   netResultBob: number;
   legalReserveBob: number;
 }
+
+export interface AccountStructureLevel {
+  id?: string;
+  level: number;
+  name: string;
+  segmentDigits: number;
+  cumulativeLength: number;
+  defaultType: AccountType;
+  exampleCode?: string | null;
+  exampleName?: string | null;
+}
+
+export interface UpdateAccountStructurePayload {
+  levels: Array<{
+    level: number;
+    name: string;
+    segmentDigits: number;
+    defaultType: AccountType;
+    exampleCode?: string | null;
+    exampleName?: string | null;
+  }>;
+}

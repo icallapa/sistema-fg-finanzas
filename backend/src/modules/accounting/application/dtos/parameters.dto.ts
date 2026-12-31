@@ -1,14 +1,21 @@
 import {
+  ArrayMinSize,
+  IsArray,
   IsBoolean,
   IsIn,
+  IsInt,
   IsNotEmpty,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
+  Min,
+  ValidateNested,
 } from 'class-validator';
+import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
-import type { NumberingMode } from '../../domain/enums/accounting.enums';
+import type { AccountType, NumberingMode } from '../../domain/enums/accounting.enums';
 
 export class CreateVoucherTypeDto {
   @ApiProperty({ example: 'REC' })
@@ -86,3 +93,49 @@ export class CreateAnalysisConceptDto {
 }
 
 export class UpdateAnalysisConceptDto extends PartialType(CreateAnalysisConceptDto) {}
+
+export class AccountStructureLevelItemDto {
+  @ApiProperty({ example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  level: number;
+
+  @ApiProperty({ example: 'Grupo' })
+  @IsString()
+  @IsNotEmpty({ message: 'El nombre del nivel es obligatorio' })
+  @MaxLength(100)
+  name: string;
+
+  @ApiProperty({ example: 1 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(4)
+  segmentDigits: number;
+
+  @ApiProperty({ enum: ['TITLE', 'MOVEMENT'], example: 'TITLE' })
+  @IsIn(['TITLE', 'MOVEMENT'])
+  defaultType: AccountType;
+
+  @ApiPropertyOptional({ example: '1' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  exampleCode?: string | null;
+
+  @ApiPropertyOptional({ example: 'ACTIVO' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(150)
+  exampleName?: string | null;
+}
+
+export class UpdateAccountStructureDto {
+  @ApiProperty({ type: [AccountStructureLevelItemDto] })
+  @IsArray()
+  @ArrayMinSize(2, { message: 'La estructura debe tener al menos 2 niveles' })
+  @ValidateNested({ each: true })
+  @Type(() => AccountStructureLevelItemDto)
+  levels: AccountStructureLevelItemDto[];
+}

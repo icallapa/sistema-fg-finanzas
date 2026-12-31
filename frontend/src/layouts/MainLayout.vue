@@ -189,10 +189,14 @@ onUnmounted(() => {
                 <div class="text-subtitle1 text-weight-bold">
                   {{ authStore.user?.firstName }} {{ authStore.user?.lastName }}
                 </div>
-                <div class="text-caption q-mb-xs" style="opacity: 0.8">
-                  {{ authStore.user?.email }}
+                <div class="text-caption q-mb-xs" style="opacity: 0.85">
+                  {{
+                    authStore.loginMethod === 'username' && authStore.user?.username
+                      ? `@${authStore.user.username}`
+                      : authStore.user?.email
+                  }}
                 </div>
-                <q-badge color="primary" text-color="white" class="text-weight-bold">
+                <q-badge color="primary" text-color="white" class="text-weight-bold q-mt-xs">
                   {{ activeRoleName }}
                 </q-badge>
               </div>

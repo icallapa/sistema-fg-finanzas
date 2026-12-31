@@ -1,4 +1,4 @@
-﻿import { ref, computed } from 'vue';
+import { ref, computed } from 'vue';
 import { defineStore } from 'pinia';
 import { LocalStorage } from 'quasar';
 import type { AuthUser, LoginRequest, AuthResponse } from '@/models';
@@ -18,12 +18,16 @@ export const useAuthStore = defineStore('auth', () => {
   const USER_KEY = 'auth_user_data';
 
   const FORCE_PASSWORD_KEY = 'auth_force_password';
+  const LOGIN_METHOD_KEY = 'auth_login_method';
 
   // ---- State ----
   const user = ref<AuthUser | null>(LocalStorage.getItem<AuthUser>(USER_KEY));
   const accessToken = ref<string | null>(LocalStorage.getItem<string>(ACCESS_TOKEN_KEY));
   const refreshTokenValue = ref<string | null>(LocalStorage.getItem<string>(REFRESH_TOKEN_KEY));
   const forcePasswordChange = ref<boolean>(LocalStorage.getItem<boolean>(FORCE_PASSWORD_KEY) || false);
+  const loginMethod = ref<'email' | 'username' | null>(
+    LocalStorage.getItem<'email' | 'username'>(LOGIN_METHOD_KEY),
+  );
   const loading = ref(false);
   const isReady = ref(false);
 
@@ -58,6 +62,12 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(credentials: LoginRequest): Promise<boolean> {
     loading.value = true;
     try {
+      const method: 'email' | 'username' = credentials.identifier.includes('@')
+        ? 'email'
+        : 'username';
+      loginMethod.value = method;
+      LocalStorage.set(LOGIN_METHOD_KEY, method);
+
       const response = await apiClient.post<AuthResponse>('/auth/login', credentials);
       const data = response.data;
 
@@ -272,10 +282,12 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken.value = null;
     refreshTokenValue.value = null;
     forcePasswordChange.value = false;
+    loginMethod.value = null;
     LocalStorage.remove(ACCESS_TOKEN_KEY);
     LocalStorage.remove(REFRESH_TOKEN_KEY);
     LocalStorage.remove(USER_KEY);
     LocalStorage.remove(FORCE_PASSWORD_KEY);
+    LocalStorage.remove(LOGIN_METHOD_KEY);
   }
 
   return {
@@ -284,6 +296,7 @@ export const useAuthStore = defineStore('auth', () => {
     accessToken,
     refreshToken: refreshTokenValue,
     forcePasswordChange,
+    loginMethod,
     loading,
     isReady,
     requires2FA,

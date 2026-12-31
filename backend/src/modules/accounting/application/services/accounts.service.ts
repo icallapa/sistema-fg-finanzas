@@ -8,11 +8,10 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import * as ExcelJS from 'exceljs';
 import { Account } from '../../domain/entities/account.entity';
+import { AccountStructureLevel } from '../../domain/entities/account-structure-level.entity';
 import {
   ACCOUNT_LEVEL_LENGTHS,
-  resolveAccountLevel,
   resolveGroupFromDigit,
-  resolveParentCode,
   type AccountType,
 } from '../../domain/enums/accounting.enums';
 import {
@@ -34,8 +33,30 @@ export class AccountsService {
   constructor(
     @InjectRepository(Account)
     private readonly accountRepository: Repository<Account>,
+    @InjectRepository(AccountStructureLevel)
+    private readonly structureRepository: Repository<AccountStructureLevel>,
     private readonly auditService: AuditService,
   ) {}
+
+  private async getActiveStructureLengths(): Promise<{
+    lengths: number[];
+    pattern: string;
+    levels: AccountStructureLevel[];
+  }> {
+    const levels = await this.structureRepository.find({ order: { level: 'ASC' } });
+    if (levels.length === 0) {
+      return {
+        lengths: [...ACCOUNT_LEVEL_LENGTHS],
+        pattern: '1-1-1-2-2',
+        levels: [],
+      };
+    }
+    return {
+      lengths: levels.map((l) => l.cumulativeLength),
+      pattern: levels.map((l) => l.segmentDigits).join('-'),
+      levels,
+    };
+  }
 
   async findAll(query: AccountQueryDto): Promise<Account[]> {
     const qb = this.accountRepository
@@ -75,10 +96,12 @@ export class AccountsService {
     currentUserEmail?: string,
   ): Promise<Account> {
     const code = dto.code.trim();
-    const level = resolveAccountLevel(code);
+    const { lengths, pattern, levels } = await this.getActiveStructureLengths();
+    const levelIdx = lengths.indexOf(code.length);
+    const level = levelIdx === -1 ? null : levelIdx + 1;
     if (!level) {
       throw new BadRequestException(
-        `Longitud de código inválida (${code.length} dígitos). La estructura 1-1-1-2-2 permite exactamente ${ACCOUNT_LEVEL_LENGTHS.join(', ')} dígitos.`,
+        `Longitud de código inválida (${code.length} dígitos). La estructura configurada (${pattern}) permite exactamente ${lengths.join(', ')} dígitos.`,
       );
     }
 
@@ -89,7 +112,7 @@ export class AccountsService {
 
     let parent: Account | null = null;
     if (level > 1) {
-      const parentCode = resolveParentCode(code);
+      const parentCode = code.slice(0, lengths[level - 2]);
       parent = parentCode
         ? await this.accountRepository.findOne({ where: { code: parentCode } })
         : null;
@@ -106,8 +129,11 @@ export class AccountsService {
     }
 
     const inferred = resolveGroupFromDigit(code[0]);
+    const configuredDefault = levels[level - 1]?.defaultType;
     const accountType: AccountType =
-      dto.accountType ?? (level === ACCOUNT_LEVEL_LENGTHS.length ? 'MOVEMENT' : 'TITLE');
+      dto.accountType ??
+      configuredDefault ??
+      (level === lengths.length ? 'MOVEMENT' : 'TITLE');
 
     const currencyCode = (dto.currencyCode || (accountType === 'TITLE' ? 'MULTI' : 'BOB')).toUpperCase();
 

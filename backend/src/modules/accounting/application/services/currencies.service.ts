@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -89,6 +90,39 @@ export class CurrenciesService {
     return saved;
   }
 
+  async removeCurrency(
+    id: string,
+    currentUserId?: string,
+    currentUserEmail?: string,
+  ): Promise<{ deleted: boolean }> {
+    const currency = await this.currencyRepository.findOne({ where: { id } });
+    if (!currency) {
+      throw new NotFoundException(`Moneda "${id}" no encontrada`);
+    }
+    if (currency.isBase) {
+      throw new BadRequestException('No se puede eliminar la moneda base del sistema.');
+    }
+    const ratesCount = await this.exchangeRateRepository.count({ where: { currencyId: id } });
+    if (ratesCount > 0) {
+      throw new BadRequestException(
+        `No se puede eliminar la moneda "${currency.code}" porque tiene ${ratesCount} cotizaciones registradas.`,
+      );
+    }
+
+    currency.deletedBy = currentUserEmail || currentUserId || null;
+    await this.currencyRepository.save(currency);
+    await this.currencyRepository.softDelete(id);
+
+    await this.auditService.log({
+      userId: currentUserId,
+      action: AuditAction.DELETE,
+      resource: 'currencies',
+      metadata: { currencyId: currency.id, code: currency.code },
+    });
+
+    return { deleted: true };
+  }
+
   async findExchangeRates(currencyId?: string): Promise<ExchangeRate[]> {
     return this.exchangeRateRepository.find({
       where: currencyId ? { currencyId } : undefined,
@@ -147,5 +181,36 @@ export class CurrenciesService {
       where: { id: saved.id },
       relations: ['currency'],
     });
+  }
+
+  async removeExchangeRate(
+    id: string,
+    currentUserId?: string,
+    currentUserEmail?: string,
+  ): Promise<{ deleted: boolean }> {
+    const rate = await this.exchangeRateRepository.findOne({
+      where: { id },
+      relations: ['currency'],
+    });
+    if (!rate) {
+      throw new NotFoundException(`Cotización "${id}" no encontrada`);
+    }
+
+    rate.deletedBy = currentUserEmail || currentUserId || null;
+    await this.exchangeRateRepository.save(rate);
+    await this.exchangeRateRepository.softDelete(id);
+
+    await this.auditService.log({
+      userId: currentUserId,
+      action: AuditAction.DELETE,
+      resource: 'exchange_rates',
+      metadata: {
+        id: rate.id,
+        currencyCode: rate.currency?.code,
+        rateDate: rate.rateDate,
+      },
+    });
+
+    return { deleted: true };
   }
 }

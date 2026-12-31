@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -59,6 +60,16 @@ export class CurrenciesController {
     return this.currenciesService.updateCurrency(id, dto, user.sub, user.email);
   }
 
+  @Delete('currencies/:id')
+  @RequirePermissions('contabilidad:manage_currencies')
+  @ApiOperation({ summary: 'Eliminar lógicamente una moneda sin cotizaciones' })
+  async removeCurrency(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<{ deleted: boolean }> {
+    return this.currenciesService.removeCurrency(id, user.sub, user.email);
+  }
+
   @Get('exchange-rates')
   @RequirePermissions('contabilidad:view')
   @ApiOperation({ summary: 'Listar histórico de tipos de cambio' })
@@ -74,5 +85,15 @@ export class CurrenciesController {
     @CurrentUser() user: JwtPayload,
   ): Promise<ExchangeRate> {
     return this.currenciesService.upsertExchangeRate(dto, user.sub, user.email);
+  }
+
+  @Delete('exchange-rates/:id')
+  @RequirePermissions('contabilidad:manage_currencies')
+  @ApiOperation({ summary: 'Eliminar lógicamente una cotización de tipo de cambio' })
+  async removeExchangeRate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<{ deleted: boolean }> {
+    return this.currenciesService.removeExchangeRate(id, user.sub, user.email);
   }
 }

@@ -9,6 +9,7 @@ import { useAccountsView } from '../composables/useAccountsView';
 const {
   accounts,
   analysisTypes,
+  structureLevels,
   loading,
   saving,
   search,
@@ -209,6 +210,7 @@ const {
       :loading="saving"
       :form="form"
       :analysis-types="analysisTypes"
+      :structure-levels="structureLevels"
       @save="saveAccount"
       @cancel="dialogOpen = false"
     />
