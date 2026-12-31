@@ -51,7 +51,7 @@ const fmt = (val: number): string =>
     subtitle="Libro Diario y Libro Mayor con saldo anterior y saldo acumulado en tiempo real"
   >
     <!-- Filtros -->
-    <q-card flat bordered class="q-mb-md shadow-1">
+    <q-card flat bordered class="shadow-1">
       <q-card-section>
         <div class="row q-col-gutter-sm items-end">
           <div class="col-6 col-sm-2">

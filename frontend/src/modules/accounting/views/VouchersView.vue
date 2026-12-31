@@ -3,7 +3,7 @@ import { computed } from 'vue';
 import BasePage from '@/components/base/BasePage.vue';
 import BaseTable from '@/components/base/BaseTable.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
-import BaseInput from '@/components/base/BaseInput.vue';
+import BaseDateInput from '@/components/base/BaseDateInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
 import BaseDialog from '@/components/base/BaseDialog.vue';
 import VoucherFormDialog from '../components/VoucherFormDialog.vue';
@@ -62,7 +62,7 @@ function statusMeta(status: string): { color: string; label: string } {
     subtitle="Registro bimoneda (Bs / $us) con partida doble, control de períodos cerrados y Maker-Checker"
   >
     <!-- Filtros -->
-    <q-card flat bordered class="q-mb-md shadow-1 rounded-borders">
+    <q-card flat bordered class="shadow-1 rounded-borders">
       <q-card-section>
         <div class="row q-col-gutter-sm items-center">
           <div class="col-12 col-sm-3">
@@ -86,10 +86,10 @@ function statusMeta(status: string): { color: string; label: string } {
             />
           </div>
           <div class="col-6 col-sm-2">
-            <BaseInput v-model="dateFrom" label="Desde" type="date" />
+            <BaseDateInput v-model="dateFrom" label="Desde" clearable />
           </div>
           <div class="col-6 col-sm-2">
-            <BaseInput v-model="dateTo" label="Hasta" type="date" />
+            <BaseDateInput v-model="dateTo" label="Hasta" clearable />
           </div>
           <div class="col-12 col-sm-2 text-right">
             <BaseButton label="Limpiar" icon="filter_alt_off" color="grey-7" flat @click="clearFilters" />

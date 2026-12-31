@@ -1,40 +1,36 @@
 <script setup lang="ts">
-import { computed } from 'vue';
 import BasePage from '@/components/base/BasePage.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
-import BaseDialog from '@/components/base/BaseDialog.vue';
 import BaseInput from '@/components/base/BaseInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
+import OperationTemplateFormDialog from '../components/OperationTemplateFormDialog.vue';
 import { useOperationTemplatesView } from '../composables/useOperationTemplatesView';
 
 const {
-  templates,
+  filteredTemplates,
   voucherTypes,
   movementAccounts,
   loading,
   saving,
   dialogOpen,
   editingId,
+  search,
+  moduleFilter,
   form,
   moduleOptions,
   openCreate,
   openEdit,
+  addLine,
+  removeLine,
   saveTemplate,
+  confirmDelete,
 } = useOperationTemplatesView();
-
-const voucherTypeOptions = computed(() =>
-  voucherTypes.value.map((vt) => ({ label: `${vt.code} — ${vt.name}`, value: vt.id })),
-);
-
-const accountOptions = computed(() =>
-  movementAccounts.value.map((a) => ({ label: `${a.code} — ${a.name}`, value: a.id })),
-);
 </script>
 
 <template>
   <BasePage
     title="Plantillas de Asientos Automáticos"
-    subtitle="Mapeo de operaciones de Cajas, Créditos y Ahorros hacia cuentas contables Debe / Haber"
+    subtitle="Motor de reglas multi-línea (Debe / Haber) para contabilización automática de Cajas, Créditos, Ahorros y DPF"
   >
     <template #actions>
       <BaseButton
@@ -48,16 +44,44 @@ const accountOptions = computed(() =>
       />
     </template>
 
+    <q-card flat bordered class="shadow-1 rounded-borders">
+      <q-card-section>
+        <div class="row q-col-gutter-md items-center">
+          <div class="col-12 col-sm-7">
+            <BaseInput
+              v-model="search"
+              placeholder="Buscar por código, operación o glosa..."
+              clearable
+            >
+              <template #prepend>
+                <q-icon name="search" />
+              </template>
+            </BaseInput>
+          </div>
+          <div class="col-12 col-sm-5">
+            <BaseSelect
+              v-model="moduleFilter"
+              label="Módulo Origen"
+              :options="moduleOptions"
+              emit-value
+              map-options
+              clearable
+            />
+          </div>
+        </div>
+      </q-card-section>
+    </q-card>
+
     <q-card flat bordered class="shadow-1">
       <q-markup-table flat dense separator="horizontal">
         <thead class="bg-grey-1 text-grey-7 text-uppercase">
           <tr>
-            <th class="text-center" style="width: 70px">Editar</th>
+            <th class="text-center" style="width: 96px">Acciones</th>
             <th class="text-left">Código / Módulo</th>
             <th class="text-left">Operación</th>
-            <th class="text-left">Cuenta Debe</th>
-            <th class="text-left">Cuenta Haber</th>
-            <th class="text-center">Estado</th>
+            <th class="text-left">Reglas de Imputación (Debe / Haber)</th>
+            <th class="text-center" style="width: 80px">Moneda</th>
+            <th class="text-center" style="width: 90px">Estado</th>
           </tr>
         </thead>
         <tbody>
@@ -66,12 +90,12 @@ const accountOptions = computed(() =>
               <q-spinner-dots color="primary" size="36px" />
             </td>
           </tr>
-          <tr v-else-if="templates.length === 0">
+          <tr v-else-if="filteredTemplates.length === 0">
             <td colspan="6" class="text-center text-grey-6 q-pa-lg">
-              Aún no hay plantillas configuradas. Crea plantillas para contabilizar automáticamente operaciones de Cajas y Créditos.
+              No se encontraron plantillas automáticas configuradas.
             </td>
           </tr>
-          <tr v-for="tpl in templates" :key="tpl.id">
+          <tr v-else v-for="tpl in filteredTemplates" :key="tpl.id">
             <td class="text-center">
               <BaseButton
                 v-can="'contabilidad:manage_parameters'"
@@ -80,18 +104,60 @@ const accountOptions = computed(() =>
                 color="info"
                 size="sm"
                 @click="openEdit(tpl)"
-              />
+              >
+                <q-tooltip>Editar</q-tooltip>
+              </BaseButton>
+              <BaseButton
+                v-can="'contabilidad:manage_parameters'"
+                round
+                icon="delete"
+                color="negative"
+                size="sm"
+                @click="confirmDelete(tpl)"
+              >
+                <q-tooltip>Eliminar</q-tooltip>
+              </BaseButton>
             </td>
             <td>
-              <div class="text-weight-bold text-primary" style="font-family: monospace">{{ tpl.code }}</div>
-              <div class="text-caption text-grey-6">{{ tpl.sourceModule }} · {{ tpl.voucherType?.code }}</div>
+              <div class="text-weight-bold text-primary" style="font-family: monospace">
+                {{ tpl.code }}
+              </div>
+              <div class="text-caption text-grey-6">
+                {{ tpl.sourceModule }} · {{ tpl.voucherType?.code }}
+              </div>
             </td>
-            <td>{{ tpl.name }}</td>
             <td>
-              <span class="text-weight-medium">{{ tpl.debitAccount?.code }}</span> — {{ tpl.debitAccount?.name }}
+              <div class="text-weight-medium">{{ tpl.name }}</div>
+              <div v-if="tpl.defaultGloss" class="text-caption text-grey-6">
+                {{ tpl.defaultGloss }}
+              </div>
             </td>
             <td>
-              <span class="text-weight-medium">{{ tpl.creditAccount?.code }}</span> — {{ tpl.creditAccount?.name }}
+              <div
+                v-for="line in tpl.lines || []"
+                :key="line.id"
+                class="text-caption q-py-xs"
+              >
+                <q-badge
+                  :color="line.side === 'DEBIT' ? 'teal-1' : 'indigo-1'"
+                  :text-color="line.side === 'DEBIT' ? 'primary' : 'indigo'"
+                  class="q-mr-xs text-weight-bold"
+                >
+                  {{ line.side === 'DEBIT' ? 'D' : 'H' }}
+                </q-badge>
+                <span class="text-weight-bold" style="font-family: monospace">
+                  {{ line.accountCode }}
+                </span>
+                — {{ line.accountName }}
+                <span class="text-grey-6">
+                  ({{ line.amountConcept }} · {{ line.percentage }}%)
+                </span>
+              </div>
+            </td>
+            <td class="text-center">
+              <q-badge color="grey-2" text-color="grey-9">
+                {{ tpl.currencyCode || 'BOB' }}
+              </q-badge>
             </td>
             <td class="text-center">
               <q-chip
@@ -107,61 +173,17 @@ const accountOptions = computed(() =>
       </q-markup-table>
     </q-card>
 
-    <BaseDialog
+    <OperationTemplateFormDialog
       v-model="dialogOpen"
-      :title="editingId ? 'Editar Plantilla Automática' : 'Nueva Plantilla Automática'"
-      persistent
-    >
-      <div class="q-gutter-y-sm">
-        <div class="row q-col-gutter-sm">
-          <div class="col-12 col-sm-6">
-            <BaseInput
-              v-model="form.code"
-              label="Código"
-              placeholder="CAJA_DEPOSITO_MN"
-              :disable="Boolean(editingId)"
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <BaseSelect
-              v-model="form.sourceModule"
-              label="Módulo Origen"
-              :options="moduleOptions"
-              emit-value
-              map-options
-            />
-          </div>
-        </div>
-        <BaseInput v-model="form.name" label="Nombre de la Operación" placeholder="Depósito en efectivo MN" />
-        <BaseSelect
-          v-model="form.voucherTypeId"
-          label="Tipo de Comprobante"
-          :options="voucherTypeOptions"
-          emit-value
-          map-options
-        />
-        <BaseSelect
-          v-model="form.debitAccountId"
-          label="Cuenta Debe (Movimiento)"
-          :options="accountOptions"
-          emit-value
-          map-options
-        />
-        <BaseSelect
-          v-model="form.creditAccountId"
-          label="Cuenta Haber (Movimiento)"
-          :options="accountOptions"
-          emit-value
-          map-options
-        />
-        <BaseInput v-model="form.defaultGloss" label="Glosa por Defecto" />
-        <q-toggle v-model="form.isActive" label="Plantilla Activa" color="positive" />
-      </div>
-
-      <template #actions>
-        <BaseButton label="Cancelar" color="grey-7" icon="close" @click="dialogOpen = false" />
-        <BaseButton label="Guardar" color="primary" icon="save" :loading="saving" @click="saveTemplate" />
-      </template>
-    </BaseDialog>
+      :editing-id="editingId"
+      :loading="saving"
+      :form="form"
+      :voucher-types="voucherTypes"
+      :movement-accounts="movementAccounts"
+      :module-options="moduleOptions"
+      @save="saveTemplate"
+      @add-line="addLine"
+      @remove-line="removeLine"
+    />
   </BasePage>
 </template>

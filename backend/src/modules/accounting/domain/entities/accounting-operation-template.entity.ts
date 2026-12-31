@@ -15,6 +15,9 @@ export class AccountingOperationTemplate extends BaseAuditEntity {
   @Column({ name: 'source_module', type: 'varchar', length: 40 })
   sourceModule: string;
 
+  @Column({ name: 'currency_code', type: 'varchar', length: 10, default: 'BOB' })
+  currencyCode: string;
+
   @Column({ name: 'voucher_type_id', type: 'uuid' })
   voucherTypeId: string;
 

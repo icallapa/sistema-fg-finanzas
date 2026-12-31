@@ -14,6 +14,7 @@ import { createDefaultPagination } from '@/models';
 import { accountingService } from '../services/accounting.service';
 import { branchService } from '@/modules/administration/branches/services/branch.service';
 import { handleError, notifySuccess } from '@/core/http/error-handler';
+import { FormatUtils } from '@/core/utils/format.utils';
 
 export function useVouchersView() {
   const $q = useQuasar();
@@ -50,7 +51,13 @@ export function useVouchersView() {
   const columns = [
     { name: 'actions', label: 'Acciones', field: 'actions', align: 'center' as const },
     { name: 'voucherNumber', label: 'Nro. Comprobante', field: 'voucherNumber', align: 'left' as const },
-    { name: 'accountingDate', label: 'Fecha', field: 'accountingDate', align: 'left' as const },
+    {
+      name: 'accountingDate',
+      label: 'Fecha',
+      field: 'accountingDate',
+      align: 'left' as const,
+      format: (val: string) => FormatUtils.formatDate(val),
+    },
     { name: 'gloss', label: 'Glosa / Beneficiario', field: 'gloss', align: 'left' as const },
     { name: 'totalDebitBob', label: 'Importe Bs.', field: 'totalDebitBob', align: 'right' as const },
     { name: 'totalDebitUsd', label: 'Importe $us', field: 'totalDebitUsd', align: 'right' as const },

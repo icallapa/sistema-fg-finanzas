@@ -1,9 +1,13 @@
 <script setup lang="ts">
+import { ref } from 'vue';
 import BaseDialog from '@/components/base/BaseDialog.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
+import { FormatUtils } from '@/core/utils/format.utils';
+import { handleError } from '@/core/http/error-handler';
+import { apiClient } from '@/core/http/api.client';
 import type { AccountingVoucher } from '@/models';
 
-defineProps<{
+const props = defineProps<{
   modelValue: boolean;
   voucher: AccountingVoucher | null;
 }>();
@@ -11,6 +15,32 @@ defineProps<{
 const emit = defineEmits<{
   (e: 'update:modelValue', value: boolean): void;
 }>();
+
+const printing = ref(false);
+
+async function printPdf(): Promise<void> {
+  if (!props.voucher) return;
+  printing.value = true;
+  try {
+    const res = await apiClient.get(`/accounting/vouchers/${props.voucher.id}/pdf`, {
+      responseType: 'blob',
+    });
+    const url = window.URL.createObjectURL(new Blob([res.data as Blob], { type: 'application/pdf' }));
+    window.open(url, '_blank');
+    setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+  } catch (error: unknown) {
+    handleError(error);
+  } finally {
+    printing.value = false;
+  }
+}
+
+function statusMeta(status: string): { color: string; label: string } {
+  if (status === 'POSTED') return { color: 'positive', label: 'Contabilizado' };
+  if (status === 'PENDING_APPROVAL') return { color: 'warning', label: 'Pend. Supervisor' };
+  if (status === 'VOIDED') return { color: 'negative', label: 'Anulado' };
+  return { color: 'grey-7', label: 'Borrador' };
+}
 </script>
 
 <template>
@@ -26,7 +56,7 @@ const emit = defineEmits<{
         <div class="row q-col-gutter-sm">
           <div class="col-6 col-sm-3">
             <div class="text-caption text-grey-7">Fecha</div>
-            <div class="text-weight-bold">{{ voucher.accountingDate }}</div>
+            <div class="text-weight-bold">{{ FormatUtils.formatDate(voucher.accountingDate) }}</div>
           </div>
           <div class="col-6 col-sm-3">
             <div class="text-caption text-grey-7">Tipo / Agencia</div>
@@ -40,8 +70,12 @@ const emit = defineEmits<{
           </div>
           <div class="col-6 col-sm-3">
             <div class="text-caption text-grey-7">Estado</div>
-            <q-badge color="teal-1" text-color="primary" class="text-weight-bold">
-              {{ voucher.status }}
+            <q-badge
+              :color="`${statusMeta(voucher.status).color}-1`"
+              :text-color="statusMeta(voucher.status).color"
+              class="text-weight-bold q-pa-xs"
+            >
+              {{ statusMeta(voucher.status).label }}
             </q-badge>
           </div>
           <div class="col-12">
@@ -92,6 +126,16 @@ const emit = defineEmits<{
     </div>
 
     <template #actions>
+      <BaseButton
+        v-if="voucher?.status === 'POSTED'"
+        label="Imprimir PDF"
+        icon="picture_as_pdf"
+        color="primary"
+        unelevated
+        :flat="false"
+        :loading="printing"
+        @click="printPdf"
+      />
       <BaseButton label="Cerrar" color="grey-8" flat @click="emit('update:modelValue', false)" />
     </template>
   </BaseDialog>

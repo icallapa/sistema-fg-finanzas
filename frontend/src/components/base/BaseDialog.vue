@@ -48,7 +48,12 @@ function closeDialog(): void {
     transition-hide="slide-down"
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <q-card :style="{ minWidth: maxWidth ?? '500px' }">
+    <q-card
+      :style="{
+        minWidth: maxWidth ? `min(${maxWidth}, 95vw)` : '500px',
+        maxWidth: '95vw',
+      }"
+    >
       <!-- Header -->
       <q-card-section class="row items-center q-pb-sm">
         <div class="text-h6 text-weight-bold">

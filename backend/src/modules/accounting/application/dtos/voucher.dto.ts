@@ -6,9 +6,11 @@ import {
   IsIn,
   IsNotEmpty,
   IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
+  Max,
   MaxLength,
   Min,
   ValidateNested,
@@ -169,6 +171,39 @@ export class VoidVoucherDto {
   reason: string;
 }
 
+export class OperationTemplateLineDto {
+  @ApiProperty({ example: 'DEBIT', enum: ['DEBIT', 'CREDIT'] })
+  @IsIn(['DEBIT', 'CREDIT'])
+  side: 'DEBIT' | 'CREDIT';
+
+  @ApiProperty()
+  @IsUUID('all')
+  accountId: string;
+
+  @ApiPropertyOptional({ example: 'TOTAL' })
+  @IsOptional()
+  @IsIn(['TOTAL', 'CAPITAL', 'INTERES', 'MORA', 'COMISION', 'SEGURO', 'IMPUESTO', 'OTRO'])
+  amountConcept?: string;
+
+  @ApiPropertyOptional({ example: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  @Max(100)
+  percentage?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('all')
+  analysisConceptId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  lineGloss?: string | null;
+}
+
 export class CreateOperationTemplateDto {
   @ApiProperty({ example: 'CAJA_DEPOSITO_MN' })
   @IsString()
@@ -186,17 +221,32 @@ export class CreateOperationTemplateDto {
   @IsIn(['CAJA', 'CREDITOS', 'AHORROS', 'DPF', 'TESORERIA', 'CONTABILIDAD'])
   sourceModule: string;
 
+  @ApiPropertyOptional({ example: 'BOB', enum: ['BOB', 'USD'] })
+  @IsOptional()
+  @IsIn(['BOB', 'USD'])
+  currencyCode?: string;
+
   @ApiProperty()
   @IsUUID('all')
   voucherTypeId: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsUUID('all')
-  debitAccountId: string;
+  debitAccountId?: string;
 
-  @ApiProperty()
+  @ApiPropertyOptional()
+  @IsOptional()
   @IsUUID('all')
-  creditAccountId: string;
+  creditAccountId?: string;
+
+  @ApiPropertyOptional({ type: [OperationTemplateLineDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(2)
+  @ValidateNested({ each: true })
+  @Type(() => OperationTemplateLineDto)
+  lines?: OperationTemplateLineDto[];
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -210,3 +260,59 @@ export class CreateOperationTemplateDto {
 }
 
 export class UpdateOperationTemplateDto extends PartialType(CreateOperationTemplateDto) {}
+
+export class ExecuteOperationTemplateDto {
+  @ApiProperty({ example: '2026-12-31' })
+  @IsDateString()
+  accountingDate: string;
+
+  @ApiProperty({ example: 11.86 })
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 6 })
+  @Min(0.0001)
+  exchangeRate: number;
+
+  @ApiPropertyOptional({ example: 1000 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0.01)
+  amount?: number;
+
+  @ApiPropertyOptional({ example: { CAPITAL: 800, INTERES: 200 } })
+  @IsOptional()
+  @IsObject()
+  amounts?: Record<string, number>;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('all')
+  branchId?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(200)
+  beneficiary?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  referenceDocument?: string | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  gloss?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID('all')
+  analysisConceptId?: string | null;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  postImmediately?: boolean;
+}

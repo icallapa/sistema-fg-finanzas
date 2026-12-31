@@ -1,22 +1,27 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   CorrelativityReportItem,
+  OperationTemplateWithLines,
   VouchersService,
 } from '../../application/services/vouchers.service';
 import {
   CreateOperationTemplateDto,
   CreateVoucherDto,
+  ExecuteOperationTemplateDto,
   UpdateOperationTemplateDto,
   UpdateVoucherDto,
   VoidVoucherDto,
@@ -50,6 +55,21 @@ export class VouchersController {
   @ApiOperation({ summary: 'Control de correlatividad de comprobantes por tipo y período' })
   async getCorrelativityCheck(): Promise<CorrelativityReportItem[]> {
     return this.vouchersService.getCorrelativityCheck();
+  }
+
+  @Get('vouchers/:id/pdf')
+  @RequirePermissions('contabilidad:view')
+  @ApiOperation({ summary: 'Imprimir comprobante contable contabilizado en formato PDF' })
+  async getVoucherPdf(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+    @Res() res: Response,
+  ): Promise<void> {
+    const doc = await this.vouchersService.generateVoucherPdf(id, user.email || user.sub);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename=comprobante_${id}.pdf`);
+    doc.pipe(res);
+    doc.end();
   }
 
   @Get('vouchers/:id')
@@ -104,29 +124,50 @@ export class VouchersController {
   // --- Plantillas de Asientos Automáticos ---
   @Get('operation-templates')
   @RequirePermissions('contabilidad:view')
-  @ApiOperation({ summary: 'Listar plantillas de contabilización automática para Cajas y Créditos' })
-  async findAllTemplates(): Promise<AccountingOperationTemplate[]> {
+  @ApiOperation({ summary: 'Listar plantillas de contabilización automática multi-línea' })
+  async findAllTemplates(): Promise<OperationTemplateWithLines[]> {
     return this.vouchersService.findAllTemplates();
   }
 
   @Post('operation-templates')
   @RequirePermissions('contabilidad:manage_parameters')
-  @ApiOperation({ summary: 'Crear plantilla de asiento automático' })
+  @ApiOperation({ summary: 'Crear plantilla de asiento automático multi-línea' })
   async createTemplate(
     @Body() dto: CreateOperationTemplateDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<AccountingOperationTemplate> {
+  ): Promise<OperationTemplateWithLines> {
     return this.vouchersService.createTemplate(dto, user.sub, user.email);
   }
 
   @Patch('operation-templates/:id')
   @RequirePermissions('contabilidad:manage_parameters')
-  @ApiOperation({ summary: 'Actualizar plantilla de asiento automático' })
+  @ApiOperation({ summary: 'Actualizar plantilla de asiento automático multi-línea' })
   async updateTemplate(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateOperationTemplateDto,
     @CurrentUser() user: JwtPayload,
-  ): Promise<AccountingOperationTemplate> {
+  ): Promise<OperationTemplateWithLines> {
     return this.vouchersService.updateTemplate(id, dto, user.sub, user.email);
+  }
+
+  @Delete('operation-templates/:id')
+  @RequirePermissions('contabilidad:manage_parameters')
+  @ApiOperation({ summary: 'Eliminar lógicamente una plantilla de asiento automático' })
+  async deleteTemplate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<void> {
+    return this.vouchersService.deleteTemplate(id, user.sub, user.email);
+  }
+
+  @Post('operation-templates/:id/execute')
+  @RequirePermissions('contabilidad:create_voucher')
+  @ApiOperation({ summary: 'Ejecutar plantilla automática para generar un comprobante contable' })
+  async executeTemplate(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ExecuteOperationTemplateDto,
+    @CurrentUser() user: JwtPayload,
+  ): Promise<AccountingVoucher> {
+    return this.vouchersService.executeTemplate(id, dto, user.sub, user.email);
   }
 }

@@ -3,7 +3,9 @@ import { ref, computed, watch } from 'vue';
 import BaseDialog from '@/components/base/BaseDialog.vue';
 import BaseButton from '@/components/base/BaseButton.vue';
 import BaseInput from '@/components/base/BaseInput.vue';
+import BaseDateInput from '@/components/base/BaseDateInput.vue';
 import BaseSelect from '@/components/base/BaseSelect.vue';
+import VoucherHelpDialog from './VoucherHelpDialog.vue';
 import type {
   Account,
   AccountingVoucher,
@@ -38,6 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const voucherTypeId = ref('');
+const helpOpen = ref(false);
 const branchId = ref<string | null>(null);
 const accountingDate = ref(new Date().toISOString().slice(0, 10));
 const exchangeRate = ref(6.96);
@@ -75,7 +78,10 @@ const totalCreditUsd = computed(() =>
 );
 
 const diffBob = computed(() => Number((totalDebitBob.value - totalCreditBob.value).toFixed(2)));
-const isBalanced = computed(() => totalDebitBob.value > 0 && Math.abs(diffBob.value) < 0.01);
+const diffUsd = computed(() => Number((totalDebitUsd.value - totalCreditUsd.value).toFixed(2)));
+const isBalanced = computed(
+  () => totalDebitBob.value > 0 && Math.abs(diffBob.value) < 0.01 && Math.abs(diffUsd.value) < 0.01,
+);
 
 function createEmptyLine(): EditableLine {
   return {
@@ -98,17 +104,54 @@ function removeLine(idx: number): void {
   lines.value.splice(idx, 1);
 }
 
-function syncUsdFromBob(line: EditableLine): void {
+function getTc(): number {
   const tc = Number(exchangeRate.value || 6.96);
-  if (tc <= 0) return;
-  if (Number(line.debitBob) > 0) {
-    line.creditBob = 0;
-    line.creditUsd = 0;
-    line.debitUsd = Number((Number(line.debitBob) / tc).toFixed(2));
-  } else if (Number(line.creditBob) > 0) {
-    line.debitBob = 0;
-    line.debitUsd = 0;
-    line.creditUsd = Number((Number(line.creditBob) / tc).toFixed(2));
+  return tc > 0 ? tc : 6.96;
+}
+
+function onBobChange(line: EditableLine, side: 'debit' | 'credit'): void {
+  const tc = getTc();
+  if (side === 'debit') {
+    const val = Number(line.debitBob || 0);
+    if (val > 0) {
+      line.creditBob = 0;
+      line.creditUsd = 0;
+      line.debitUsd = Number((val / tc).toFixed(2));
+    } else {
+      line.debitUsd = 0;
+    }
+  } else {
+    const val = Number(line.creditBob || 0);
+    if (val > 0) {
+      line.debitBob = 0;
+      line.debitUsd = 0;
+      line.creditUsd = Number((val / tc).toFixed(2));
+    } else {
+      line.creditUsd = 0;
+    }
+  }
+}
+
+function onUsdChange(line: EditableLine, side: 'debit' | 'credit'): void {
+  const tc = getTc();
+  if (side === 'debit') {
+    const val = Number(line.debitUsd || 0);
+    if (val > 0) {
+      line.creditUsd = 0;
+      line.creditBob = 0;
+      line.debitBob = Number((val * tc).toFixed(2));
+    } else {
+      line.debitBob = 0;
+    }
+  } else {
+    const val = Number(line.creditUsd || 0);
+    if (val > 0) {
+      line.debitUsd = 0;
+      line.debitBob = 0;
+      line.creditBob = Number((val * tc).toFixed(2));
+    } else {
+      line.creditBob = 0;
+    }
   }
 }
 
@@ -181,10 +224,25 @@ function submit(postImmediately: boolean): void {
     :model-value="modelValue"
     :title="editingVoucher ? `Editar ${editingVoucher.voucherNumber}` : 'Nuevo Comprobante Contable'"
     persistent
-    max-width="1050px"
+    max-width="1320px"
     @update:model-value="emit('update:modelValue', $event)"
     @cancel="emit('update:modelValue', false)"
   >
+    <template #header-actions>
+      <q-btn
+        icon="help_outline"
+        flat
+        round
+        dense
+        color="info"
+        class="q-mr-xs"
+        aria-label="Ayuda sobre tipos y estados de comprobantes"
+        @click="helpOpen = true"
+      >
+        <q-tooltip>Ayuda: Tipos y estados</q-tooltip>
+      </q-btn>
+    </template>
+
     <div class="q-gutter-y-sm">
       <!-- Cabecera -->
       <div class="row q-col-gutter-sm">
@@ -199,7 +257,7 @@ function submit(postImmediately: boolean): void {
           />
         </div>
         <div class="col-12 col-sm-3">
-          <BaseInput v-model="accountingDate" label="Fecha Contable" type="date" />
+          <BaseDateInput v-model="accountingDate" label="Fecha Contable" />
         </div>
         <div class="col-12 col-sm-3">
           <BaseSelect
@@ -238,18 +296,19 @@ function submit(postImmediately: boolean): void {
 
       <!-- Detalle de Líneas -->
       <div class="row items-center justify-between q-mt-md">
-        <div class="text-subtitle2 text-weight-bold text-primary">Detalle de Movimientos (Partida Doble)</div>
+        <div class="text-subtitle2 text-weight-bold text-primary">Detalle de Movimientos</div>
         <BaseButton label="Agregar Línea" icon="add" color="primary" flat size="sm" @click="addLine" />
       </div>
 
       <q-markup-table flat bordered dense>
         <thead class="bg-grey-1">
           <tr>
-            <th style="width: 34%">Cuenta Contable (Movimiento)</th>
-            <th style="width: 24%">Glosa Línea</th>
-            <th class="text-right" style="width: 14%">Debe Bs.</th>
-            <th class="text-right" style="width: 14%">Haber Bs.</th>
-            <th class="text-right" style="width: 10%">$us Eq.</th>
+            <th style="width: 28%">Cuenta Contable (Movimiento)</th>
+            <th style="width: 20%">Glosa Línea</th>
+            <th class="text-right" style="width: 12%">Debe Bs.</th>
+            <th class="text-right" style="width: 12%">Haber Bs.</th>
+            <th class="text-right" style="width: 12%">Debe $us</th>
+            <th class="text-right" style="width: 12%">Haber $us</th>
             <th style="width: 4%"></th>
           </tr>
         </thead>
@@ -273,7 +332,7 @@ function submit(postImmediately: boolean): void {
                 type="number"
                 step="0.01"
                 dense
-                @update:model-value="syncUsdFromBob(line)"
+                @update:model-value="onBobChange(line, 'debit')"
               />
             </td>
             <td>
@@ -282,11 +341,26 @@ function submit(postImmediately: boolean): void {
                 type="number"
                 step="0.01"
                 dense
-                @update:model-value="syncUsdFromBob(line)"
+                @update:model-value="onBobChange(line, 'credit')"
               />
             </td>
-            <td class="text-right text-caption text-grey-7">
-              {{ (Number(line.debitUsd || 0) || Number(line.creditUsd || 0)).toFixed(2) }}
+            <td>
+              <BaseInput
+                v-model.number="line.debitUsd"
+                type="number"
+                step="0.01"
+                dense
+                @update:model-value="onUsdChange(line, 'debit')"
+              />
+            </td>
+            <td>
+              <BaseInput
+                v-model.number="line.creditUsd"
+                type="number"
+                step="0.01"
+                dense
+                @update:model-value="onUsdChange(line, 'credit')"
+              />
             </td>
             <td class="text-center">
               <q-btn
@@ -310,12 +384,13 @@ function submit(postImmediately: boolean): void {
                 class="q-ml-sm"
                 :color="isBalanced ? 'positive' : 'negative'"
               >
-                {{ isBalanced ? 'CUADRADO' : `DESCUADRADO (${diffBob.toFixed(2)} Bs.)` }}
+                {{ isBalanced ? 'CUADRADO' : `DESCUADRADO (${diffBob.toFixed(2)} Bs. / ${diffUsd.toFixed(2)} $us)` }}
               </q-badge>
             </td>
             <td class="text-right">{{ totalDebitBob.toFixed(2) }}</td>
             <td class="text-right">{{ totalCreditBob.toFixed(2) }}</td>
-            <td class="text-right">{{ totalDebitUsd.toFixed(2) }} / {{ totalCreditUsd.toFixed(2) }}</td>
+            <td class="text-right">{{ totalDebitUsd.toFixed(2) }}</td>
+            <td class="text-right">{{ totalCreditUsd.toFixed(2) }}</td>
             <td></td>
           </tr>
         </tfoot>
@@ -346,4 +421,6 @@ function submit(postImmediately: boolean): void {
       />
     </template>
   </BaseDialog>
+
+  <VoucherHelpDialog v-model="helpOpen" />
 </template>

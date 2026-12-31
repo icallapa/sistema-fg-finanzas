@@ -2,10 +2,10 @@
 -- PostgreSQL database dump
 --
 
-\restrict 39AEEQEoSDI7uoxLIpfrjYcaBuZqALYHP2u4wotP7GOQFcm7Ux6Z1PVjL2ov8lu
+\restrict KNiIZRRQqi16bnWQFGaOpB7dbVjcVWLeeHJgi4TTALUA9BjiI5Z29gvSf034YZd
 
--- Dumped from database version 18.4
--- Dumped by pg_dump version 18.4
+-- Dumped from database version 18.6 (Debian 18.6-1.pgdg12+2)
+-- Dumped by pg_dump version 18.6 (Debian 18.6-1.pgdg12+2)
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -477,6 +477,32 @@ CREATE TABLE contabilidad.account_structure_levels (
 ALTER TABLE contabilidad.account_structure_levels OWNER TO postgres;
 
 --
+-- Name: accounting_operation_template_lines; Type: TABLE; Schema: contabilidad; Owner: admin
+--
+
+CREATE TABLE contabilidad.accounting_operation_template_lines (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    template_id uuid NOT NULL,
+    line_number integer NOT NULL,
+    side character varying(10) NOT NULL,
+    account_id uuid NOT NULL,
+    amount_concept character varying(30) DEFAULT 'TOTAL'::character varying NOT NULL,
+    percentage numeric(5,2) DEFAULT 100.00 NOT NULL,
+    analysis_concept_id uuid,
+    line_gloss text,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    deleted_at timestamp with time zone,
+    created_by character varying(100),
+    updated_by character varying(100),
+    deleted_by character varying(100),
+    CONSTRAINT accounting_operation_template_lines_side_check CHECK (((side)::text = ANY ((ARRAY['DEBIT'::character varying, 'CREDIT'::character varying])::text[])))
+);
+
+
+ALTER TABLE contabilidad.accounting_operation_template_lines OWNER TO admin;
+
+--
 -- Name: accounting_operation_templates; Type: TABLE; Schema: contabilidad; Owner: postgres
 --
 
@@ -495,7 +521,8 @@ CREATE TABLE contabilidad.accounting_operation_templates (
     deleted_at timestamp with time zone,
     created_by character varying(50),
     updated_by character varying(50),
-    deleted_by character varying(50)
+    deleted_by character varying(50),
+    currency_code character varying(10) DEFAULT 'BOB'::character varying NOT NULL
 );
 
 
@@ -1342,10 +1369,31 @@ COPY contabilidad.account_structure_levels (id, level, name, segment_digits, cum
 
 
 --
+-- Data for Name: accounting_operation_template_lines; Type: TABLE DATA; Schema: contabilidad; Owner: admin
+--
+
+COPY contabilidad.accounting_operation_template_lines (id, template_id, line_number, side, account_id, amount_concept, percentage, analysis_concept_id, line_gloss, created_at, updated_at, deleted_at, created_by, updated_by, deleted_by) FROM stdin;
+c388f379-9141-451f-a694-5a3b038d2f10	01a2cc9d-9bdc-7831-8d87-472dbc74a3f2	1	DEBIT	01a27724-c1ff-765c-9db3-50f16765c662	TOTAL	100.00	\N	Ingreso en efectivo Caja M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+9d0568c8-d168-4af4-b6a5-b05b7807c795	01a2cc9d-9bdc-7831-8d87-472dbc74a3f2	2	CREDIT	01a2c9d7-efd6-795c-8f21-ab70fcb09b3b	TOTAL	100.00	\N	Abono en Caja de Ahorros M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+7c0a4e2a-d536-4583-9b85-ce42897e4180	01a2cc9d-9bdd-779a-af7f-26bafc3f42cb	1	DEBIT	01a27724-c202-75f6-b6ad-6df3cea38c48	TOTAL	100.00	\N	Ingreso en billetes M/E	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+f37b4067-8c90-401c-8b5b-2ccf55df00c5	01a2cc9d-9bdd-779a-af7f-26bafc3f42cb	2	CREDIT	01a2c9d7-efd7-7004-8635-5e057e721af9	TOTAL	100.00	\N	Abono en Caja de Ahorros M/E	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+1242b9a2-10cf-430c-be2a-01be3abca756	01a2cc9d-9bdd-7ade-b23f-57eef0a64084	1	DEBIT	01a27724-c1ff-765c-9db3-50f16765c662	TOTAL	100.00	\N	Recaudación total en Caja M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+56f4c1b2-d19e-4b1d-9311-47a8f4e9ae1f	01a2cc9d-9bdd-7ade-b23f-57eef0a64084	2	CREDIT	01a2c9d7-efae-7940-bb09-b5441fb06201	CAPITAL	100.00	\N	Amortización de capital vigente M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+7544adb8-ba3f-4806-88fe-40c2060cbe79	01a2cc9d-9bdd-7ade-b23f-57eef0a64084	3	CREDIT	01a2c9d7-effc-7272-8106-2e760dfc6c41	INTERES	100.00	\N	Intereses cobrados de cartera M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+dbdfe078-aafa-4e36-8a05-d8323b2ffde0	01a2cc9d-9bdd-7e47-ad11-a0a912239875	1	DEBIT	01a2c9d7-efe5-7768-b03f-a2d9c5999cca	INTERES	100.00	\N	Gasto por intereses DPF M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+922b2116-251f-4844-a865-8fcd73d8841f	01a2cc9d-9bdd-7e47-ad11-a0a912239875	2	CREDIT	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	TOTAL	100.00	\N	Transferencia/cheque Banco M/N	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N
+\.
+
+
+--
 -- Data for Name: accounting_operation_templates; Type: TABLE DATA; Schema: contabilidad; Owner: postgres
 --
 
-COPY contabilidad.accounting_operation_templates (id, code, name, source_module, voucher_type_id, debit_account_id, credit_account_id, default_gloss, is_active, created_at, updated_at, deleted_at, created_by, updated_by, deleted_by) FROM stdin;
+COPY contabilidad.accounting_operation_templates (id, code, name, source_module, voucher_type_id, debit_account_id, credit_account_id, default_gloss, is_active, created_at, updated_at, deleted_at, created_by, updated_by, deleted_by, currency_code) FROM stdin;
+01a2cc9d-9bdc-7831-8d87-472dbc74a3f2	CAJA_DEPOSITO_AHORRO_MN	Depósito en Caja de Ahorros M/N	CAJA	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1ff-765c-9db3-50f16765c662	01a2c9d7-efd6-795c-8f21-ab70fcb09b3b	Depósito en efectivo en Caja de Ahorros M/N	t	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N	BOB
+01a2cc9d-9bdd-779a-af7f-26bafc3f42cb	CAJA_DEPOSITO_AHORRO_ME	Depósito en Caja de Ahorros M/E	CAJA	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c202-75f6-b6ad-6df3cea38c48	01a2c9d7-efd7-7004-8635-5e057e721af9	Depósito en efectivo en Caja de Ahorros M/E	t	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N	USD
+01a2cc9d-9bdd-7ade-b23f-57eef0a64084	CRED_PAGO_CUOTA_MN	Cobro de Cuota de Crédito M/N (Capital + Interés)	CREDITOS	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1ff-765c-9db3-50f16765c662	01a2c9d7-efae-7940-bb09-b5441fb06201	Cobro de cuota de préstamo amortizable M/N	t	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N	BOB
+01a2cc9d-9bdd-7e47-ad11-a0a912239875	DPF_PAGO_INTERES_MN	Pago de Intereses DPF M/N vía Banco	DPF	01a27724-c1df-7ee7-a2c1-5adf87024192	01a2c9d7-efe5-7768-b03f-a2d9c5999cca	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	Pago de intereses por DPF M/N	t	2026-12-31 11:00:10.843955-04	2026-12-31 11:00:10.843955-04	\N	system	\N	\N	BOB
 \.
 
 
@@ -1386,6 +1434,41 @@ COPY contabilidad.accounting_periods (id, fiscal_year_id, month, name, start_dat
 --
 
 COPY contabilidad.accounting_voucher_lines (id, voucher_id, line_number, account_id, analysis_concept_id, gloss, reference, debit_bob, credit_bob, debit_usd, credit_usd, created_at, updated_at, deleted_at, created_by, updated_by, deleted_by) FROM stdin;
+01a2cc61-ae04-7f25-be74-6daeef4b516c	01a2cc61-ae02-7ad0-a9dc-c63a8576f693	1	01a27724-c1ff-765c-9db3-50f16765c662	\N	Ingreso a Caja M/N	REC-001201	5000.00	0.00	421.59	0.00	2026-12-31 09:54:43.327066-04	2026-12-31 09:54:43.327066-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae05-70fd-b3b1-173a7c8cf0ee	01a2cc61-ae02-7ad0-a9dc-c63a8576f693	2	01a2c9d7-efd6-795c-8f21-ab70fcb09b3b	\N	Abono en Caja de Ahorros M/N	REC-001201	0.00	5000.00	0.00	421.59	2026-12-31 09:54:43.327066-04	2026-12-31 09:54:43.327066-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae24-7a73-90bc-60a142452ecb	01a2cc61-ae23-7d04-b2ee-812a5f850dc2	1	01a27724-c202-75f6-b6ad-6df3cea38c48	\N	Ingreso a Caja M/E	REC-001202	11860.00	0.00	1000.00	0.00	2026-12-31 09:54:43.363219-04	2026-12-31 09:54:43.363219-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae24-7ab6-a8de-72f713b88804	01a2cc61-ae23-7d04-b2ee-812a5f850dc2	2	01a2c9d7-efd7-7004-8635-5e057e721af9	\N	Abono en Caja de Ahorros M/E	REC-001202	0.00	11860.00	0.00	1000.00	2026-12-31 09:54:43.363219-04	2026-12-31 09:54:43.363219-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae3a-79b1-bb8a-ef0db6860017	01a2cc61-ae39-7849-8e61-57882ce917cd	1	01a27724-c1ff-765c-9db3-50f16765c662	\N	Recaudación en efectivo	LIQ-2026-884	3450.50	0.00	290.94	0.00	2026-12-31 09:54:43.384624-04	2026-12-31 09:54:43.384624-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae3a-7a09-8500-edebc03c95b1	01a2cc61-ae39-7849-8e61-57882ce917cd	2	01a2c9d7-effc-7272-8106-2e760dfc6c41	\N	Intereses ganados préstamos M/N	LIQ-2026-884	0.00	3450.50	0.00	290.94	2026-12-31 09:54:43.384624-04	2026-12-31 09:54:43.384624-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae51-7004-abc3-4954e2877bbd	01a2cc61-ae50-715e-aa46-48abcbc2a6f5	1	01a27724-c1ff-765c-9db3-50f16765c662	\N	Recepción de efectivo DPF	DPF-000412	25000.00	0.00	2107.93	0.00	2026-12-31 09:54:43.40749-04	2026-12-31 09:54:43.40749-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae51-7080-9b59-6b6449b4052d	01a2cc61-ae50-715e-aa46-48abcbc2a6f5	2	01a2c9d7-efd8-7895-9153-df4f0859c1a4	\N	Emisión DPF 181-360 días	DPF-000412	0.00	25000.00	0.00	2107.93	2026-12-31 09:54:43.40749-04	2026-12-31 09:54:43.40749-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae5a-7db1-88ee-81a7e1b36b9d	01a2cc61-ae5a-7186-af6e-01158a1cad04	1	01a2c9d7-efe5-7768-b03f-a2d9c5999cca	\N	Gasto por intereses DPF M/N	CHQ-00912	1850.00	0.00	155.99	0.00	2026-12-31 09:54:43.417601-04	2026-12-31 09:54:43.417601-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae5a-7df2-8c8b-264c988dd5dd	01a2cc61-ae5a-7186-af6e-01158a1cad04	2	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	\N	Emisión de cheque Banco M/N	CHQ-00912	0.00	1850.00	0.00	155.99	2026-12-31 09:54:43.417601-04	2026-12-31 09:54:43.417601-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae6b-77d0-a907-2a49372c48bf	01a2cc61-ae6a-7d55-b0ac-6bf6f6d9c5a4	1	01a2c9d7-efe6-7f32-a9ca-9ce220c7f91d	\N	Comisión bancaria exterior	SWIFT-7741	5337.00	0.00	450.00	0.00	2026-12-31 09:54:43.434316-04	2026-12-31 09:54:43.434316-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae6b-780c-912c-7c02780f3650	01a2cc61-ae6a-7d55-b0ac-6bf6f6d9c5a4	2	01a2c9bd-29b8-7a71-a49e-823362acc7d6	\N	Débito cuenta Bancos M/E	SWIFT-7741	0.00	5337.00	0.00	450.00	2026-12-31 09:54:43.434316-04	2026-12-31 09:54:43.434316-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae7f-775e-a429-9755f15388b0	01a2cc61-ae7e-7932-96d1-0f907f8ec6a0	1	01a2c9d7-efae-7940-bb09-b5441fb06201	\N	Colocación préstamo amortizable M/N	CRED-2026-310	15000.00	0.00	1264.76	0.00	2026-12-31 09:54:43.453944-04	2026-12-31 09:54:43.453944-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae7f-77be-ac2b-fd564deee590	01a2cc61-ae7e-7932-96d1-0f907f8ec6a0	2	01a27724-c1ff-765c-9db3-50f16765c662	\N	Entrega parcial en efectivo	CRED-2026-310	0.00	5000.00	0.00	421.59	2026-12-31 09:54:43.453944-04	2026-12-31 09:54:43.453944-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae7f-77d5-8201-6296e1e39d2b	01a2cc61-ae7e-7932-96d1-0f907f8ec6a0	3	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	\N	Transferencia bancaria saldo	CRED-2026-310	0.00	10000.00	0.00	843.17	2026-12-31 09:54:43.453944-04	2026-12-31 09:54:43.453944-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae92-79f1-83dd-10664808d3ef	01a2cc61-ae91-7e58-920b-58342fc684fc	1	01a2c9d7-efe4-7f4f-91f9-4207cfd0f9aa	\N	Intereses obligaciones ahorro M/N	LIQ-INT-DIC26	920.75	0.00	77.63	0.00	2026-12-31 09:54:43.473365-04	2026-12-31 09:54:43.473365-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae92-7a69-88ae-1a01b8628c72	01a2cc61-ae91-7e58-920b-58342fc684fc	2	01a27724-c1ff-765c-9db3-50f16765c662	\N	Salida de caja por intereses	LIQ-INT-DIC26	0.00	920.75	0.00	77.63	2026-12-31 09:54:43.473365-04	2026-12-31 09:54:43.473365-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae9c-783b-8612-b92e1258da59	01a2cc61-ae9b-7dde-8b04-e7606d14b1b9	1	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	\N	Depósito en cuenta corriente M/N	BOLETA-4501	18000.00	0.00	1517.71	0.00	2026-12-31 09:54:43.483323-04	2026-12-31 09:54:43.483323-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae9c-78a2-a4b5-ebc1cf25099c	01a2cc61-ae9b-7dde-8b04-e7606d14b1b9	2	01a27724-c1ff-765c-9db3-50f16765c662	\N	Remesa desde Caja M/N	BOLETA-4501	0.00	18000.00	0.00	1517.71	2026-12-31 09:54:43.483323-04	2026-12-31 09:54:43.483323-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aeb0-7548-9208-ff8045a6bd02	01a2cc61-aeaf-7a7a-b214-59a61f5f6b8b	1	01a2c9bd-29b8-7a71-a49e-823362acc7d6	\N	Depósito en Bancos M/E	BOLETA-ME-119	29650.00	0.00	2500.00	0.00	2026-12-31 09:54:43.503087-04	2026-12-31 09:54:43.503087-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aeb0-75a8-92c1-5e10a759efd7	01a2cc61-aeaf-7a7a-b214-59a61f5f6b8b	2	01a27724-c202-75f6-b6ad-6df3cea38c48	\N	Salida de Billetes M/E	BOLETA-ME-119	0.00	29650.00	0.00	2500.00	2026-12-31 09:54:43.503087-04	2026-12-31 09:54:43.503087-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aec2-74ae-858b-d5f2c4a8da29	01a2cc61-aec1-7a70-87b1-d31058106059	1	01a2c9d7-efb0-7753-a40a-1cbe9228bf08	\N	Alta préstamo amortizable vencido	MEMO-RIES-099	8000.00	0.00	674.54	0.00	2026-12-31 09:54:43.521182-04	2026-12-31 09:54:43.521182-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aec2-74e4-ac70-0120cb7e9116	01a2cc61-aec1-7a70-87b1-d31058106059	2	01a2c9d7-efb1-7007-9fb4-acf96012a19d	\N	Alta préstamo hipotecario vencido	MEMO-RIES-099	12000.00	0.00	1011.80	0.00	2026-12-31 09:54:43.521182-04	2026-12-31 09:54:43.521182-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aec2-74f9-8c97-65d641cb1877	01a2cc61-aec1-7a70-87b1-d31058106059	3	01a2c9d7-efae-7940-bb09-b5441fb06201	\N	Baja préstamo amortizable vigente	MEMO-RIES-099	0.00	8000.00	0.00	674.54	2026-12-31 09:54:43.521182-04	2026-12-31 09:54:43.521182-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aec2-7509-95b7-51f6f44008e5	01a2cc61-aec1-7a70-87b1-d31058106059	4	01a2c9d7-efaf-71da-8acf-bb5edf80da2f	\N	Baja préstamo hipotecario vigente	MEMO-RIES-099	0.00	12000.00	0.00	1011.80	2026-12-31 09:54:43.521182-04	2026-12-31 09:54:43.521182-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aed3-70ae-bf69-0ce9221fd7cc	01a2cc61-aed2-7618-8472-a18052d22b3a	1	01a2c9d7-efe7-771c-810f-d7ed1af9ce41	\N	Cargo por previsión específica M/N	AJU-PREV-2026	2340.00	0.00	197.30	0.00	2026-12-31 09:54:43.53789-04	2026-12-31 09:54:43.53789-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aed3-7126-8a48-8e44cccf5da3	01a2cc61-aed2-7618-8472-a18052d22b3a	2	01a2c9d7-efae-7940-bb09-b5441fb06201	\N	Ajuste neto cartera M/N	AJU-PREV-2026	0.00	2340.00	0.00	197.30	2026-12-31 09:54:43.53789-04	2026-12-31 09:54:43.53789-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aee4-79d8-b8bf-7c421238ab3c	01a2cc61-aee4-7104-92a7-2e834168937c	1	01a2c9d7-efe7-7334-9757-f11bf9d2ffb8	\N	Diferencia de cambio fiscal	AJU-TC-2026	615.20	0.00	51.87	0.00	2026-12-31 09:54:43.555644-04	2026-12-31 09:54:43.555644-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aee4-7a31-8813-85c33c76ef63	01a2cc61-aee4-7104-92a7-2e834168937c	2	01a2c9bc-db19-7e4c-8e16-a14fd0c7aa46	\N	Regularización bancaria M/N	AJU-TC-2026	0.00	615.20	0.00	51.87	2026-12-31 09:54:43.555644-04	2026-12-31 09:54:43.555644-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aef5-7269-8268-473fbb78c3e0	01a2cc61-aef4-791c-b802-2b599256c51c	1	01a2c9d7-efe8-7796-a15f-28d94f1885fb	\N	Cargo previsión genérica cíclica	AJU-ERR-001	1200.00	0.00	101.18	0.00	2026-12-31 09:54:43.572095-04	2026-12-31 09:54:43.572095-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-aef5-72aa-8177-def739549cb8	01a2cc61-aef4-791c-b802-2b599256c51c	2	01a2c9d7-efae-7940-bb09-b5441fb06201	\N	Contrapartida cartera M/N	AJU-ERR-001	0.00	1200.00	0.00	101.18	2026-12-31 09:54:43.572095-04	2026-12-31 09:54:43.572095-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-af0a-7700-aeff-7a39e4c56db8	01a2cc61-af09-7cef-a07a-d0a52ac17bb6	1	01a2c9d7-efe8-7796-a15f-28d94f1885fb	\N	Reversión de AJU-202612-0003: Cargo previsión genérica cíclica	AJU-202612-0003	0.00	1200.00	0.00	101.18	2026-12-31 09:54:43.593313-04	2026-12-31 09:54:43.593313-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-af0a-773f-bfae-1e85c6feba74	01a2cc61-af09-7cef-a07a-d0a52ac17bb6	2	01a2c9d7-efae-7940-bb09-b5441fb06201	\N	Reversión de AJU-202612-0003: Contrapartida cartera M/N	AJU-202612-0003	1200.00	0.00	101.18	0.00	2026-12-31 09:54:43.593313-04	2026-12-31 09:54:43.593313-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc75-e26d-77ef-90a7-fdaafa274ad4	01a2cc75-e26c-74f9-b3dc-f68a3d8e5b4a	1	01a2c9d7-efac-7830-9511-5094b8797cc9	\N	registro	\N	1000.00	0.00	84.32	0.00	2026-12-31 10:16:47.467369-04	2026-12-31 10:16:47.467369-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc75-e26d-78e6-a8f5-d51350a7bc59	01a2cc75-e26c-74f9-b3dc-f68a3d8e5b4a	2	01a2c9d7-efad-7bb1-ab64-1b4914deeec3	\N	registro	\N	0.00	1000.00	0.00	84.32	2026-12-31 10:16:47.467369-04	2026-12-31 10:16:47.467369-04	\N	callapaivan@gmail.com	\N	\N
 \.
 
 
@@ -1394,6 +1477,22 @@ COPY contabilidad.accounting_voucher_lines (id, voucher_id, line_number, account
 --
 
 COPY contabilidad.accounting_vouchers (id, voucher_number, sequence_number, voucher_type_id, fiscal_year_id, accounting_period_id, branch_id, accounting_date, currency_code, exchange_rate, beneficiary, reference_document, gloss, total_debit_bob, total_credit_bob, total_debit_usd, total_credit_usd, status, source_module, source_reference_id, authorization_request_id, reversed_voucher_id, posted_at, posted_by, voided_at, voided_by, void_reason, created_at, updated_at, deleted_at, created_by, updated_by, deleted_by) FROM stdin;
+01a2cc61-ae02-7ad0-a9dc-c63a8576f693	ING-202612-0001	1	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	María Elena Quispe	REC-001201	Depósito en efectivo en Caja de Ahorros M/N	5000.00	5000.00	421.59	421.59	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.347-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.327066-04	2026-12-31 09:54:43.350606-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae23-7d04-b2ee-812a5f850dc2	ING-202612-0002	2	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	USD	11.860000	Carlos Alberto Mendoza	REC-001202	Depósito en efectivo en Caja de Ahorros M/E ($us 1,000.00)	11860.00	11860.00	1000.00	1000.00	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.371-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.363219-04	2026-12-31 09:54:43.373548-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae39-7849-8e61-57882ce917cd	ING-202612-0003	3	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Juan Pablo Flores	LIQ-2026-884	Cobro de intereses por préstamos amortizables vigentes M/N	3450.50	3450.50	290.94	290.94	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.395-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.384624-04	2026-12-31 09:54:43.396927-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae50-715e-aa46-48abcbc2a6f5	ING-202612-0004	4	01a27724-c1d9-7ea0-ad98-0a8de8b9dd96	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Sofía Torrez Rojas	DPF-000412	Constitución preliminar de DPF 181 a 360 días M/N	25000.00	25000.00	2107.93	2107.93	DRAFT	CONTABILIDAD	\N	\N	\N	\N	\N	\N	\N	\N	2026-12-31 09:54:43.40749-04	2026-12-31 09:54:43.40749-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae5a-7186-af6e-01158a1cad04	EGR-202612-0001	1	01a27724-c1df-7ee7-a2c1-5adf87024192	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Roberto Vargas Lima	CHQ-00912	Pago de intereses por depósitos a plazo fijo M/N con cheque	1850.00	1850.00	155.99	155.99	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.425-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.417601-04	2026-12-31 09:54:43.426557-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae6a-7d55-b0ac-6bf6f6d9c5a4	EGR-202612-0002	2	01a27724-c1df-7ee7-a2c1-5adf87024192	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	USD	11.860000	Banco Corresponsal Exterior	SWIFT-7741	Pago de comisiones por financiamiento en moneda extranjera	5337.00	5337.00	450.00	450.00	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.443-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.434316-04	2026-12-31 09:54:43.444852-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae7e-7932-96d1-0f907f8ec6a0	EGR-202612-0003	3	01a27724-c1df-7ee7-a2c1-5adf87024192	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Lucía Fernández Morales	CRED-2026-310	Desembolso de préstamo amortizable M/N (efectivo + transferencia)	15000.00	15000.00	1264.76	1264.76	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.462-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.453944-04	2026-12-31 09:54:43.463657-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-ae91-7e58-920b-58342fc684fc	EGR-202612-0004	4	01a27724-c1df-7ee7-a2c1-5adf87024192	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Socios Caja de Ahorro	LIQ-INT-DIC26	Provisión/pago de intereses de Caja de Ahorros M/N diciembre 2026	920.75	920.75	77.63	77.63	DRAFT	CONTABILIDAD	\N	\N	\N	\N	\N	\N	\N	\N	2026-12-31 09:54:43.473365-04	2026-12-31 09:54:43.473365-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae9b-7dde-8b04-e7606d14b1b9	TRA-202612-0001	1	01a27724-c1e2-7018-be43-2ced39600a64	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Tesorería Interna	BOLETA-4501	Traspaso de efectivo de Caja M/N a cuenta Bancos M/N	18000.00	18000.00	1517.71	1517.71	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.492-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.483323-04	2026-12-31 09:54:43.493621-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-aeaf-7a7a-b214-59a61f5f6b8b	TRA-202612-0002	2	01a27724-c1e2-7018-be43-2ced39600a64	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	USD	11.860000	Tesorería Interna M/E	BOLETA-ME-119	Traspaso de billetes M/E a cuenta Bancos M/E ($us 2,500.00)	29650.00	29650.00	2500.00	2500.00	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.511-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.503087-04	2026-12-31 09:54:43.512481-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-aec1-7a70-87b1-d31058106059	TRA-202612-0003	3	01a27724-c1e2-7018-be43-2ced39600a64	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Departamento de Riesgos	MEMO-RIES-099	Reclasificación de cartera vigente a cartera vencida al 31/12/2026	20000.00	20000.00	1686.34	1686.34	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.528-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.521182-04	2026-12-31 09:54:43.529606-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-aed2-7618-8472-a18052d22b3a	AJU-202612-0001	1	01a27724-c1e3-7e83-9962-001989cc886c	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Contabilidad General	AJU-PREV-2026	Registro de previsión específica para incobrabilidad de cartera M/N	2340.00	2340.00	197.30	197.30	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.546-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.53789-04	2026-12-31 09:54:43.54753-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-aee4-7104-92a7-2e834168937c	AJU-202612-0002	2	01a27724-c1e3-7e83-9962-001989cc886c	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Área Tributaria	AJU-TC-2026	Ajuste por diferencia de cambio obligaciones fiscales al cierre 2026	615.20	615.20	51.87	51.87	POSTED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.563-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.555644-04	2026-12-31 09:54:43.564655-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-aef4-791c-b802-2b599256c51c	AJU-202612-0003	3	01a27724-c1e3-7e83-9962-001989cc886c	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Contabilidad General	AJU-ERR-001	Ajuste por previsión genérica cíclica (registro duplicado para anular)	1200.00	1200.00	101.18	101.18	VOIDED	CONTABILIDAD	\N	\N	\N	2026-12-31 09:54:43.579-04	callapaivan@gmail.com	2026-12-31 09:54:43.589-04	callapaivan@gmail.com	Comprobante duplicado - caso de prueba anulado	2026-12-31 09:54:43.572095-04	2026-12-31 09:54:43.590488-04	\N	callapaivan@gmail.com	callapaivan@gmail.com	\N
+01a2cc61-af09-7cef-a07a-d0a52ac17bb6	AJU-202612-0004	4	01a27724-c1e3-7e83-9962-001989cc886c	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	Contabilidad General	AJU-202612-0003	CONTRA-ASIENTO REVERSIÓN AJU-202612-0003 — Motivo: Comprobante duplicado - caso de prueba anulado	1200.00	1200.00	101.18	101.18	POSTED	CONTABILIDAD	01a2cc61-aef4-791c-b802-2b599256c51c	\N	01a2cc61-aef4-791c-b802-2b599256c51c	2026-12-31 09:54:43.6-04	callapaivan@gmail.com	\N	\N	\N	2026-12-31 09:54:43.593313-04	2026-12-31 09:54:43.600811-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc75-e26c-74f9-b3dc-f68a3d8e5b4a	EGR-202612-0005	5	01a27724-c1df-7ee7-a2c1-5adf87024192	01a27724-c1b2-7cb4-b469-bd131740d0bb	01a27724-c1d8-7095-8654-aab3f522172c	01a27269-de85-79ad-952d-f1301e82fcbe	2026-12-31	BOB	11.860000	\N	Fact-001	Este es un comprobante	1000.00	1000.00	84.32	84.32	DRAFT	CONTABILIDAD	\N	\N	\N	\N	\N	\N	\N	\N	2026-12-31 10:16:47.467369-04	2026-12-31 10:16:47.467369-04	\N	callapaivan@gmail.com	\N	\N
 \.
 
 
@@ -1450,6 +1549,7 @@ COPY contabilidad.accounts (id, code, name, parent_id, level, account_type, acco
 01a2c9bc-11cd-789e-b157-94cc165612a7	113	BANCOS Y CORRESPONSALES DEL PAÍS	01a27724-c1f6-7512-8ff4-1754fd8be93a	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 21:34:35.468645-04	2026-12-30 22:05:01.585099-04	\N	callapaivan@gmail.com	system-import	\N
 01a2c9d7-ef39-7b0e-b456-c33777b0aaef	122	INVERSIONES EN ENTIDADES FINANCIERAS DEL PAÍS	01a2c9d7-ef1d-70c2-9071-fede0679f47e	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef3a-73de-ae03-256fa14e1e27	126	INVERSIONES EN OTRAS ENTIDADES NO FINANCIERAS	01a2c9d7-ef1d-70c2-9071-fede0679f47e	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
+01a2c9d7-ef90-77c1-b455-2518401669ff	45399	OTROS SEGUROS	01a2c9d7-ef51-7c52-9408-43d60e0b641e	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef3a-7cb3-906d-15b76e7d33cc	127	INVERS.DE DISPONIBIL.RESTRINGIDA	01a2c9d7-ef1d-70c2-9071-fede0679f47e	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef3b-7531-94a4-bafa50ba528e	131	CARTERA VIGENTE	01a2c9d7-ef1d-7c5b-80d0-4e568a6c4004	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef3b-7c99-bb9c-5fc8351037db	133	CARTERA VENCIDA	01a2c9d7-ef1d-7c5b-80d0-4e568a6c4004	3	TITLE	ASSET	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
@@ -1724,7 +1824,6 @@ COPY contabilidad.accounts (id, code, name, parent_id, level, account_type, acco
 01a2c9d7-ef8f-7a55-b79f-268fdb1275bb	45304	ACCIDENTES PERSONALES	01a2c9d7-ef51-7c52-9408-43d60e0b641e	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef8f-7e82-a375-afa8572b4da4	45305	EQUIPO ELECTRONICO Y TELEIMPRESORAS	01a2c9d7-ef51-7c52-9408-43d60e0b641e	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef90-72fe-a038-977320a3da8c	45306	RESPONSABILIDAD CIVIL	01a2c9d7-ef51-7c52-9408-43d60e0b641e	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
-01a2c9d7-ef90-77c1-b455-2518401669ff	45399	OTROS SEGUROS	01a2c9d7-ef51-7c52-9408-43d60e0b641e	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef90-7e7f-8518-f844fdc46621	45401	TELEFONOS	01a2c9d7-ef52-7126-b00c-3af65bc52918	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef91-75ab-a2c6-305ae3c31688	45403	CORREOS	01a2c9d7-ef52-7126-b00c-3af65bc52918	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
 01a2c9d7-ef91-7c08-ad53-9f58b21baaf4	45404	PASAJES	01a2c9d7-ef52-7126-b00c-3af65bc52918	4	TITLE	EXPENSE	DEBIT	MULTI	f	\N	f	t	2026-12-30 22:05:01.585099-04	2026-12-30 22:05:01.585099-04	\N	system-import	\N	\N
@@ -2219,6 +2318,8 @@ COPY contabilidad.exchange_rates (id, currency_id, rate_date, official_rate, buy
 01a27724-c1a5-7ff5-b8a4-1a37db375a40	01a27724-c19f-7ded-a447-154c4ac5cf53	2026-12-14	6.960000	6.860000	6.960000	2026-12-14 20:40:26.778706-04	2026-12-14 20:40:26.778706-04	\N	system	\N	\N
 01a27745-d3ed-7135-8923-7878da6c95d2	01a27724-c19f-7ded-a447-154c4ac5cf53	2026-12-15	6.960000	6.860000	6.960000	2026-12-14 21:16:34.667383-04	2026-12-14 21:16:34.667383-04	\N	callapaivan@gmail.com	\N	\N
 01a27724-c1b0-744d-b58f-b4aa2c4e4234	01a27724-c1a2-70d2-93f2-9acc6857e889	2026-12-14	2.556980	\N	\N	2026-12-14 20:40:26.778706-04	2026-12-30 22:26:25.161318-04	\N	system	callapaivan@gmail.com	\N
+01a2cc5b-3d17-761f-8a9e-0d16f1cc8d16	01a27724-c19f-7ded-a447-154c4ac5cf53	2026-12-31	11.860000	11.860000	11.860000	2026-12-31 09:47:41.20603-04	2026-12-31 09:47:41.20603-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc5b-b502-74a1-aa92-0d4aaf05beba	01a27724-c1a2-70d2-93f2-9acc6857e889	2026-12-31	3.405000	3.405000	3.405000	2026-12-31 09:48:11.905623-04	2026-12-31 09:48:11.905623-04	\N	callapaivan@gmail.com	\N	\N
 \.
 
 
@@ -2540,6 +2641,48 @@ COPY public.audit_logs (id, user_id, action, resource, ip_address, user_agent, m
 01a2ca28-8f84-7767-b2da-61f40f5fe213	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	{"newSessionId": "01a2ca28-8f33-7116-a7f6-45128516e251", "oldSessionId": "01a2ca19-5ed1-76fc-8d87-8962bad32869"}	2026-12-30 23:33:05.539376-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
 01a2ca36-d35e-79de-b721-d989a9cc6389	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	{"newSessionId": "01a2ca36-d310-7dbd-9624-74e3a61ccc10", "oldSessionId": "01a2ca28-8f33-7116-a7f6-45128516e251"}	2026-12-30 23:48:40.413498-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
 01a2ca66-a974-74f2-a6ad-04e7a2ea1479	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	{"newSessionId": "01a2ca66-a8b3-78b6-b668-9ed26514bc82", "oldSessionId": "01a2ca36-d310-7dbd-9624-74e3a61ccc10"}	2026-12-31 00:40:55.409156-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc4e-63af-7c58-aced-8a8bdb125a47	defc98a6-430e-428c-99bc-efd61c345e43	REVOKE	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"reason": "Sesiones previas cerradas automáticamente al iniciar nueva sesión (sesión única)", "closedCount": 1}	2026-12-31 09:33:39.118061-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc4e-63e2-7266-9492-68f2058b2c7a	defc98a6-430e-428c-99bc-efd61c345e43	LOGIN	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"email": "callapaivan@gmail.com", "success": true, "username": "callapaivan", "sessionId": "01a2cc4e-63b1-7f10-a893-385fd4961fb1", "identifier": "callapaivan"}	2026-12-31 09:33:39.169753-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-af11-7da6-8d43-2f478f93c962	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "void_voucher", "reason": "Comprobante duplicado - caso de prueba anulado", "voucherId": "01a2cc61-aef4-791c-b802-2b599256c51c", "wasPosted": true, "voucherNumber": "AJU-202612-0003"}	2026-12-31 09:54:43.601558-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-af1b-78c5-88f8-e0ac9708401e	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-af19-7df7-94bd-5fccff1f4654", "sourceModule": "CONTABILIDAD", "totalDebitBob": "10000.00", "voucherNumber": "CIE-2026-0001"}	2026-12-31 09:54:43.611142-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc87-4baf-7cff-8de9-b9da86ab9ba9	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"newSessionId": "01a2cc87-4b7b-73a1-9593-72fae201161d", "oldSessionId": "01a2cc75-e222-7f96-b525-f090e91569a1"}	2026-12-31 10:35:48.527136-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc5b-3d1c-7892-a375-2041633d1c3b	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	exchange_rates	\N	\N	{"buyRate": 11.86, "rateDate": "2026-12-31", "sellRate": 11.86, "currencyCode": "USD", "officialRate": 11.86}	2026-12-31 09:47:41.211966-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc5b-3d1f-752b-9657-6601bc62f6c9	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	/accounting/exchange-rates	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"body": {"buyRate": 11.86, "rateDate": "2026-12-31", "sellRate": 11.86, "currencyId": "01a27724-c19f-7ded-a447-154c4ac5cf53", "officialRate": 11.86}, "method": "POST"}	2026-12-31 09:47:41.215022-04	\N	\N	callapaivan@gmail.com	\N	\N
+01a2cc62-e354-7f27-82dd-df329808d1eb	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"newSessionId": "01a2cc62-e324-7a6f-a3e0-bdfd85c714c4", "oldSessionId": "01a2cc4e-63b1-7f10-a893-385fd4961fb1"}	2026-12-31 09:56:02.516323-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cca3-1f75-7cf7-8bca-d8162f44f48a	defc98a6-430e-428c-99bc-efd61c345e43	REVOKE	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"reason": "Sesiones previas cerradas automáticamente al iniciar nueva sesión (sesión única)", "closedCount": 1}	2026-12-31 11:06:12.211996-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cca3-1fa9-7f66-9abb-2a35a642e152	defc98a6-430e-428c-99bc-efd61c345e43	LOGIN	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"email": "callapaivan@gmail.com", "success": true, "username": "callapaivan", "sessionId": "01a2cca3-1f78-7555-a8b2-a1371fdc7232", "identifier": "callapaivan"}	2026-12-31 11:06:12.265602-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc5b-b504-76ad-b40f-fc997abd6841	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	exchange_rates	\N	\N	{"buyRate": 3.405, "rateDate": "2026-12-31", "sellRate": 3.405, "currencyCode": "UFV", "officialRate": 3.405}	2026-12-31 09:48:11.907791-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc5b-b507-79e1-b51a-c134e78d51e1	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	/accounting/exchange-rates	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"body": {"buyRate": 3.405, "rateDate": "2026-12-31", "sellRate": 3.405, "currencyId": "01a27724-c1a2-70d2-93f2-9acc6857e889", "officialRate": 3.405}, "method": "POST"}	2026-12-31 09:48:11.911143-04	\N	\N	callapaivan@gmail.com	\N	\N
+01a2cc75-e253-74b3-85f2-9ab0b96686e0	defc98a6-430e-428c-99bc-efd61c345e43	REFRESH	\N	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"newSessionId": "01a2cc75-e222-7f96-b525-f090e91569a1", "oldSessionId": "01a2cc62-e324-7a6f-a3e0-bdfd85c714c4"}	2026-12-31 10:16:47.442793-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc75-e26e-7b5c-b07f-07bd218c1d95	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc75-e26c-74f9-b3dc-f68a3d8e5b4a", "sourceModule": "CONTABILIDAD", "totalDebitBob": "1000.00", "voucherNumber": "EGR-202612-0005"}	2026-12-31 10:16:47.470449-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc75-e276-7c9c-acb4-a3a9f509f5d2	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	/accounting/vouchers	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	{"body": {"gloss": "Este es un comprobante", "lines": [{"gloss": "registro", "debitBob": 1000, "debitUsd": 84.32, "accountId": "01a2c9d7-efac-7830-9511-5094b8797cc9", "creditBob": 0, "creditUsd": 0, "reference": null}, {"gloss": "registro", "debitBob": 0, "debitUsd": 0, "accountId": "01a2c9d7-efad-7bb1-ab64-1b4914deeec3", "creditBob": 1000, "creditUsd": 84.32, "reference": null}], "branchId": "01a27269-de85-79ad-952d-f1301e82fcbe", "beneficiary": null, "currencyCode": "BOB", "exchangeRate": 11.86, "voucherTypeId": "01a27724-c1df-7ee7-a2c1-5adf87024192", "accountingDate": "2026-12-31", "postImmediately": false, "referenceDocument": "Fact-001"}, "method": "POST"}	2026-12-31 10:16:47.478248-04	\N	\N	callapaivan@gmail.com	\N	\N
+01a2cc61-ae07-70f7-9cf2-54cbdfb927f0	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae02-7ad0-a9dc-c63a8576f693", "sourceModule": "CONTABILIDAD", "totalDebitBob": "5000.00", "voucherNumber": "ING-202612-0001"}	2026-12-31 09:54:43.334485-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae19-76d6-a3a4-4e00ea3eb4ac	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae02-7ad0-a9dc-c63a8576f693", "totalDebitBob": "5000.00", "voucherNumber": "ING-202612-0001"}	2026-12-31 09:54:43.352999-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae25-7beb-ad07-db1a82ea7d47	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae23-7d04-b2ee-812a5f850dc2", "sourceModule": "CONTABILIDAD", "totalDebitBob": "11860.00", "voucherNumber": "ING-202612-0002"}	2026-12-31 09:54:43.365474-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae2f-7186-aeb7-eafe131fa02b	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae23-7d04-b2ee-812a5f850dc2", "totalDebitBob": "11860.00", "voucherNumber": "ING-202612-0002"}	2026-12-31 09:54:43.37478-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae3c-717a-b6bd-efb9e20dccd4	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae39-7849-8e61-57882ce917cd", "sourceModule": "CONTABILIDAD", "totalDebitBob": "3450.50", "voucherNumber": "ING-202612-0003"}	2026-12-31 09:54:43.387711-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae46-763a-a8f5-c90936885270	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae39-7849-8e61-57882ce917cd", "totalDebitBob": "3450.50", "voucherNumber": "ING-202612-0003"}	2026-12-31 09:54:43.398094-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae52-73e0-8a67-320f49d64521	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae50-715e-aa46-48abcbc2a6f5", "sourceModule": "CONTABILIDAD", "totalDebitBob": "25000.00", "voucherNumber": "ING-202612-0004"}	2026-12-31 09:54:43.409919-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae5c-705e-986f-d792e7227eb1	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae5a-7186-af6e-01158a1cad04", "sourceModule": "CONTABILIDAD", "totalDebitBob": "1850.00", "voucherNumber": "EGR-202612-0001"}	2026-12-31 09:54:43.419751-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae63-7fab-b8da-ce73d69324b0	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae5a-7186-af6e-01158a1cad04", "totalDebitBob": "1850.00", "voucherNumber": "EGR-202612-0001"}	2026-12-31 09:54:43.427635-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae6c-7ebe-9fcd-d38ecd8244d2	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae6a-7d55-b0ac-6bf6f6d9c5a4", "sourceModule": "CONTABILIDAD", "totalDebitBob": "5337.00", "voucherNumber": "EGR-202612-0002"}	2026-12-31 09:54:43.436501-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae76-7440-b4ee-bf77c8c17fd5	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae6a-7d55-b0ac-6bf6f6d9c5a4", "totalDebitBob": "5337.00", "voucherNumber": "EGR-202612-0002"}	2026-12-31 09:54:43.445968-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae80-789c-a46b-e23909985760	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae7e-7932-96d1-0f907f8ec6a0", "sourceModule": "CONTABILIDAD", "totalDebitBob": "15000.00", "voucherNumber": "EGR-202612-0003"}	2026-12-31 09:54:43.456277-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae89-708b-a299-f818f5dd8237	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae7e-7932-96d1-0f907f8ec6a0", "totalDebitBob": "15000.00", "voucherNumber": "EGR-202612-0003"}	2026-12-31 09:54:43.46477-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae93-7ca9-9796-ad915e262c11	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae91-7e58-920b-58342fc684fc", "sourceModule": "CONTABILIDAD", "totalDebitBob": "920.75", "voucherNumber": "EGR-202612-0004"}	2026-12-31 09:54:43.475413-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-ae9d-789e-b35f-8f5c43988558	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-ae9b-7dde-8b04-e7606d14b1b9", "sourceModule": "CONTABILIDAD", "totalDebitBob": "18000.00", "voucherNumber": "TRA-202612-0001"}	2026-12-31 09:54:43.48529-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aea7-704c-a7a7-818007fdcdba	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-ae9b-7dde-8b04-e7606d14b1b9", "totalDebitBob": "18000.00", "voucherNumber": "TRA-202612-0001"}	2026-12-31 09:54:43.494734-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aeb1-780a-8efc-cd467d4b44af	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-aeaf-7a7a-b214-59a61f5f6b8b", "sourceModule": "CONTABILIDAD", "totalDebitBob": "29650.00", "voucherNumber": "TRA-202612-0002"}	2026-12-31 09:54:43.505247-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aeb9-7e2e-83d1-b9bcb42a1eed	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-aeaf-7a7a-b214-59a61f5f6b8b", "totalDebitBob": "29650.00", "voucherNumber": "TRA-202612-0002"}	2026-12-31 09:54:43.513582-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aec3-7341-adba-35a61b18de31	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-aec1-7a70-87b1-d31058106059", "sourceModule": "CONTABILIDAD", "totalDebitBob": "20000.00", "voucherNumber": "TRA-202612-0003"}	2026-12-31 09:54:43.522997-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aecb-701e-8878-f9f2d9c2d9c9	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-aec1-7a70-87b1-d31058106059", "totalDebitBob": "20000.00", "voucherNumber": "TRA-202612-0003"}	2026-12-31 09:54:43.53071-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aed4-7259-a0ee-8a35d65bb265	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-aed2-7618-8472-a18052d22b3a", "sourceModule": "CONTABILIDAD", "totalDebitBob": "2340.00", "voucherNumber": "AJU-202612-0001"}	2026-12-31 09:54:43.539879-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aedc-7d32-a50c-e6f3348e4978	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-aed2-7618-8472-a18052d22b3a", "totalDebitBob": "2340.00", "voucherNumber": "AJU-202612-0001"}	2026-12-31 09:54:43.548558-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aee5-78db-81bf-486c4367dd20	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-aee4-7104-92a7-2e834168937c", "sourceModule": "CONTABILIDAD", "totalDebitBob": "615.20", "voucherNumber": "AJU-202612-0002"}	2026-12-31 09:54:43.557321-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aeed-7eec-987e-0bed90e2ad0b	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-aee4-7104-92a7-2e834168937c", "totalDebitBob": "615.20", "voucherNumber": "AJU-202612-0002"}	2026-12-31 09:54:43.565677-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aef6-7056-938e-5ebd5800bd04	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-aef4-791c-b802-2b599256c51c", "sourceModule": "CONTABILIDAD", "totalDebitBob": "1200.00", "voucherNumber": "AJU-202612-0003"}	2026-12-31 09:54:43.573809-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-aefd-728b-86f8-df4ec08b207b	defc98a6-430e-428c-99bc-efd61c345e43	UPDATE	accounting_vouchers	\N	\N	{"action": "post_voucher", "voucherId": "01a2cc61-aef4-791c-b802-2b599256c51c", "totalDebitBob": "1200.00", "voucherNumber": "AJU-202612-0003"}	2026-12-31 09:54:43.580879-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
+01a2cc61-af0b-76cf-8f38-1e5ad95f868a	defc98a6-430e-428c-99bc-efd61c345e43	CREATE	accounting_vouchers	\N	\N	{"voucherId": "01a2cc61-af09-7cef-a07a-d0a52ac17bb6", "sourceModule": "CONTABILIDAD", "totalDebitBob": "1200.00", "voucherNumber": "AJU-202612-0004"}	2026-12-31 09:54:43.595144-04	\N	\N	defc98a6-430e-428c-99bc-efd61c345e43	\N	\N
 \.
 
 
@@ -2603,10 +2746,15 @@ COPY public.auth_sessions (id, user_id, refresh_token_hash, ip_address, user_age
 01a2ca19-5ed1-76fc-8d87-8962bad32869	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$EBbQpCPErDkss5lfdLZISeFWgDtkMnfYVnvP4Wyvqq07P2QlnLDWu	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 23:16:30.026-04	t	2026-12-30 23:33:05.395-04	2026-12-30 23:28:20.89-04	2026-12-30 23:16:30.026884-04	2026-12-30 23:33:05.400244-04	\N	callapaivan@gmail.com	\N	\N
 01a2c9b9-ecaa-7694-b47c-f5c72f2d0b4f	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$HF2lGwj6AZTGpBKYeP7qH.yiF.P4jVAyWSUGj.JJISZExNchLIN6K	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 21:32:14.885-04	t	2026-12-30 22:05:42.525-04	2026-12-30 21:35:47.056-04	2026-12-30 21:32:14.889209-04	2026-12-30 22:05:42.528524-04	\N	callapaivan@gmail.com	\N	\N
 01a2c979-1873-71ae-bec7-c55314b1f972	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$vihZM3DHOyuKHE2xu1WP2eRhZo0YzM8uPUpIs/tNdtnpyOSD.vU5G	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 20:21:26.251-04	t	2026-12-30 20:40:26.664-04	2026-12-30 20:27:39.515-04	2026-12-30 20:21:26.253519-04	2026-12-30 20:40:26.666031-04	\N	callapaivan@gmail.com	\N	\N
-01a2ca66-a8b3-78b6-b668-9ed26514bc82	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$nswQRvpk.jla6wa1apUPG.LsgKshoHPzXqNOyIVq9Lx7aYk6WXYA.	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-07 00:40:55.207-04	f	\N	2026-12-31 00:44:39.528-04	2026-12-31 00:40:55.208912-04	2026-12-31 00:44:39.529523-04	\N	callapaivan@gmail.com	\N	\N
 01a2ca0a-d16b-7a0c-b57f-418879133698	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$t7PxoXw7db/e0lSSFtDGlO7Z6ajD8OzV7/Jz1Wwbm3E/H2TfrhTC2	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 23:00:36.324-04	t	2026-12-30 23:16:29.942-04	2026-12-30 23:11:26.444-04	2026-12-30 23:00:36.325763-04	2026-12-30 23:16:29.94594-04	\N	callapaivan@gmail.com	\N	\N
 01a2c9d8-8f29-7317-be58-555eb089b8a7	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$Mqeg6HyVHWMoVUBP1dudpu5o4D1A0fuVfOoNn413Y3VeGI5eOlOiO	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 22:05:42.564-04	t	2026-12-30 22:22:44.619-04	2026-12-30 22:06:49.405-04	2026-12-30 22:05:42.565705-04	2026-12-30 22:22:44.629146-04	\N	callapaivan@gmail.com	\N	\N
 01a2ca36-d310-7dbd-9624-74e3a61ccc10	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$S/U8wRRoOuyYZ/UrqHYT0.gLLn/Rx9yMkrQFL0Vn191nRQNJYMHem	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-06 23:48:40.332-04	t	2026-12-31 00:40:55.095-04	2026-12-30 23:51:28.199-04	2026-12-30 23:48:40.333757-04	2026-12-31 00:40:55.10704-04	\N	callapaivan@gmail.com	\N	\N
+01a2ca66-a8b3-78b6-b668-9ed26514bc82	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$nswQRvpk.jla6wa1apUPG.LsgKshoHPzXqNOyIVq9Lx7aYk6WXYA.	::1	Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36	2027-01-07 00:40:55.207-04	t	2026-12-31 09:33:39.114-04	2026-12-31 00:44:39.528-04	2026-12-31 00:40:55.208912-04	2026-12-31 09:33:39.116263-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc75-e222-7f96-b525-f090e91569a1	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$MQXkn0DyCc.8utjh0gMAWewydT.Qt9bsILk.RkRqAbQ2whjF/Hna2	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	2027-01-07 10:16:47.392-04	t	2026-12-31 10:35:48.458-04	2026-12-31 10:30:09.142-04	2026-12-31 10:16:47.392637-04	2026-12-31 10:35:48.461132-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc4e-63b1-7f10-a893-385fd4961fb1	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$.Xq9mG/iSnVfmiQm9tYMt.dk6SbV91qRlv3QRPB86g43lvy9A16ui	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	2027-01-07 09:33:39.121-04	t	2026-12-31 09:56:02.455-04	2026-12-31 09:48:11.875-04	2026-12-31 09:33:39.121463-04	2026-12-31 09:56:02.456692-04	\N	callapaivan@gmail.com	\N	\N
+01a2cca3-1f78-7555-a8b2-a1371fdc7232	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$kSFP6fLbEeVyYN8NPQm/Ae5gbOg7DScdXHjeUD7y1rLB.CRzdPE2m	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	2027-01-07 11:06:12.215-04	f	\N	2026-12-31 11:19:03.483-04	2026-12-31 11:06:12.215786-04	2026-12-31 11:19:03.484236-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc87-4b7b-73a1-9593-72fae201161d	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$Gdq1iGyS.gWA3WMmvSp27e0EMedndvUlLX8V2PJo3uQQpLhS8jhkW	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	2027-01-07 10:35:48.473-04	t	2026-12-31 11:06:12.208-04	2026-12-31 10:41:16.914-04	2026-12-31 10:35:48.473545-04	2026-12-31 11:06:12.209822-04	\N	callapaivan@gmail.com	\N	\N
+01a2cc62-e324-7a6f-a3e0-bdfd85c714c4	defc98a6-430e-428c-99bc-efd61c345e43	$2b$10$byvvfyPh8Q04N.PFY8i2Dub9IXQFlWsgCRx5jvHgxD8Dl2m9IVqtW	::1	Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/156.0.0.0 Safari/537.36	2027-01-07 09:56:02.467-04	t	2026-12-31 10:16:47.38-04	2026-12-31 10:09:21.889-04	2026-12-31 09:56:02.467566-04	2026-12-31 10:16:47.381992-04	\N	callapaivan@gmail.com	\N	\N
 \.
 
 
@@ -3207,6 +3355,14 @@ ALTER TABLE ONLY contabilidad.account_structure_levels
 
 
 --
+-- Name: accounting_operation_template_lines accounting_operation_template_lines_pkey; Type: CONSTRAINT; Schema: contabilidad; Owner: admin
+--
+
+ALTER TABLE ONLY contabilidad.accounting_operation_template_lines
+    ADD CONSTRAINT accounting_operation_template_lines_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: accounting_operation_templates accounting_operation_templates_pkey; Type: CONSTRAINT; Schema: contabilidad; Owner: postgres
 --
 
@@ -3620,6 +3776,13 @@ CREATE INDEX idx_accounts_group_level ON contabilidad.accounts USING btree (acco
 --
 
 CREATE INDEX idx_accounts_parent_id ON contabilidad.accounts USING btree (parent_id) WHERE (deleted_at IS NULL);
+
+
+--
+-- Name: idx_op_tpl_lines_template_id; Type: INDEX; Schema: contabilidad; Owner: admin
+--
+
+CREATE INDEX idx_op_tpl_lines_template_id ON contabilidad.accounting_operation_template_lines USING btree (template_id) WHERE (deleted_at IS NULL);
 
 
 --
@@ -4322,6 +4485,30 @@ ALTER TABLE ONLY contabilidad.accounting_operation_templates
 
 
 --
+-- Name: accounting_operation_template_lines fk_op_tpl_lines_account; Type: FK CONSTRAINT; Schema: contabilidad; Owner: admin
+--
+
+ALTER TABLE ONLY contabilidad.accounting_operation_template_lines
+    ADD CONSTRAINT fk_op_tpl_lines_account FOREIGN KEY (account_id) REFERENCES contabilidad.accounts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: accounting_operation_template_lines fk_op_tpl_lines_analysis; Type: FK CONSTRAINT; Schema: contabilidad; Owner: admin
+--
+
+ALTER TABLE ONLY contabilidad.accounting_operation_template_lines
+    ADD CONSTRAINT fk_op_tpl_lines_analysis FOREIGN KEY (analysis_concept_id) REFERENCES contabilidad.analysis_concepts(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: accounting_operation_template_lines fk_op_tpl_lines_template; Type: FK CONSTRAINT; Schema: contabilidad; Owner: admin
+--
+
+ALTER TABLE ONLY contabilidad.accounting_operation_template_lines
+    ADD CONSTRAINT fk_op_tpl_lines_template FOREIGN KEY (template_id) REFERENCES contabilidad.accounting_operation_templates(id) ON DELETE RESTRICT;
+
+
+--
 -- Name: revaluation_ranges fk_reval_ranges_counterpart; Type: FK CONSTRAINT; Schema: contabilidad; Owner: postgres
 --
 
@@ -4557,5 +4744,5 @@ ALTER TABLE ONLY public.users
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 39AEEQEoSDI7uoxLIpfrjYcaBuZqALYHP2u4wotP7GOQFcm7Ux6Z1PVjL2ov8lu
+\unrestrict KNiIZRRQqi16bnWQFGaOpB7dbVjcVWLeeHJgi4TTALUA9BjiI5Z29gvSf034YZd
 

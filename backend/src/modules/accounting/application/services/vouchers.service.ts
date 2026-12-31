@@ -19,6 +19,8 @@ import {
   CreateOperationTemplateDto,
   CreateVoucherDto,
   CreateVoucherLineDto,
+  ExecuteOperationTemplateDto,
+  OperationTemplateLineDto,
   UpdateOperationTemplateDto,
   UpdateVoucherDto,
   VoidVoucherDto,
@@ -27,6 +29,14 @@ import {
 import { PaginatedResponseDto } from '../../../../common/dtos/paginated-response.dto';
 import { AuditService } from '../../../administration/audit/services/audit.service';
 import { AuditAction } from '../../../administration/audit/entities/audit-log.entity';
+import * as path from 'path';
+import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const PdfPrinter = require('pdfmake/js/Printer').default;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const VirtualFs = require('pdfmake/js/virtual-fs').default;
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const URLResolver = require('pdfmake/js/URLResolver').default;
 
 export interface CorrelativityReportItem {
   voucherTypeCode: string;
@@ -43,14 +53,36 @@ export interface AutoPostFromTemplateInput {
   templateCode: string;
   accountingDate: string;
   amountBob: number;
+  amounts?: Record<string, number>;
   exchangeRate: number;
   branchId?: string | null;
   beneficiary?: string | null;
   referenceDocument?: string | null;
   gloss?: string;
+  analysisConceptId?: string | null;
+  postImmediately?: boolean;
   sourceReferenceId?: string;
   currentUserId: string;
   currentUserEmail?: string;
+}
+
+export interface OperationTemplateLineView {
+  id: string;
+  lineNumber: number;
+  side: 'DEBIT' | 'CREDIT';
+  accountId: string;
+  accountCode: string;
+  accountName: string;
+  accountCurrency: string;
+  amountConcept: string;
+  percentage: number;
+  analysisConceptId: string | null;
+  analysisConceptName: string | null;
+  lineGloss: string | null;
+}
+
+export interface OperationTemplateWithLines extends AccountingOperationTemplate {
+  lines: OperationTemplateLineView[];
 }
 
 @Injectable()
@@ -129,6 +161,128 @@ export class VouchersService {
       voucher.lines.sort((a, b) => a.lineNumber - b.lineNumber);
     }
     return voucher;
+  }
+
+  async generateVoucherPdf(id: string, userName: string): Promise<any> {
+    const voucher = await this.findOne(id);
+    if (voucher.status !== 'POSTED') {
+      throw new BadRequestException('Solo se pueden imprimir comprobantes en estado Contabilizado.');
+    }
+
+    const parts = String(voucher.accountingDate).split('T')[0].split('-');
+    const formattedDate = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : voucher.accountingDate;
+
+    const lineRows: TableCell[][] = (voucher.lines || []).map((line) => [
+      { text: `${line.account?.code || ''} — ${line.account?.name || ''}`, fontSize: 7.5 },
+      { text: line.gloss || '', fontSize: 7.5 },
+      { text: Number(line.debitBob).toFixed(2), alignment: 'right', fontSize: 7.5 },
+      { text: Number(line.creditBob).toFixed(2), alignment: 'right', fontSize: 7.5 },
+      { text: Number(line.debitUsd).toFixed(2), alignment: 'right', fontSize: 7.5 },
+      { text: Number(line.creditUsd).toFixed(2), alignment: 'right', fontSize: 7.5 },
+    ]);
+
+    const content: Content = [
+      {
+        table: {
+          widths: ['*', '*'],
+          body: [
+            [
+              { text: `Tipo: ${voucher.voucherType?.code || ''} — ${voucher.voucherType?.name || ''}`, fontSize: 8 },
+              { text: `Fecha: ${formattedDate}`, fontSize: 8 },
+            ],
+            [
+              { text: `Agencia: ${voucher.branch?.name || 'Central'}`, fontSize: 8 },
+              { text: `Tipo de Cambio: ${Number(voucher.exchangeRate).toFixed(2)}`, fontSize: 8 },
+            ],
+            [
+              { text: `Beneficiario: ${voucher.beneficiary || 'N/A'}`, fontSize: 8 },
+              { text: `Doc. Referencia: ${voucher.referenceDocument || 'N/A'}`, fontSize: 8 },
+            ],
+            [
+              { text: `Glosa: ${voucher.gloss}`, colSpan: 2, fontSize: 8 },
+              {},
+            ],
+          ],
+        },
+        layout: 'noBorders',
+        margin: [0, 0, 0, 8],
+      },
+      {
+        table: {
+          headerRows: 1,
+          widths: ['26%', '*', 56, 56, 52, 52],
+          body: [
+            [
+              { text: 'Cuenta', style: 'tableHeader', fontSize: 8 },
+              { text: 'Glosa', style: 'tableHeader', fontSize: 8 },
+              { text: 'Debe Bs.', style: 'tableHeader', alignment: 'right', fontSize: 8 },
+              { text: 'Haber Bs.', style: 'tableHeader', alignment: 'right', fontSize: 8 },
+              { text: 'Debe $us', style: 'tableHeader', alignment: 'right', fontSize: 8 },
+              { text: 'Haber $us', style: 'tableHeader', alignment: 'right', fontSize: 8 },
+            ],
+            ...lineRows,
+            [
+              { text: 'TOTALES', colSpan: 2, alignment: 'right', bold: true, fontSize: 8, fillColor: '#f5f5f5' },
+              {},
+              { text: Number(voucher.totalDebitBob).toFixed(2), alignment: 'right', bold: true, fontSize: 8, fillColor: '#f5f5f5' },
+              { text: Number(voucher.totalCreditBob).toFixed(2), alignment: 'right', bold: true, fontSize: 8, fillColor: '#f5f5f5' },
+              { text: Number(voucher.totalDebitUsd).toFixed(2), alignment: 'right', bold: true, fontSize: 8, fillColor: '#f5f5f5' },
+              { text: Number(voucher.totalCreditUsd).toFixed(2), alignment: 'right', bold: true, fontSize: 8, fillColor: '#f5f5f5' },
+            ],
+          ],
+        },
+        layout: 'lightHorizontalLines',
+      },
+      {
+        columns: [
+          { text: '_________________________\nElaborado por', alignment: 'center', fontSize: 7.5, margin: [0, 40, 0, 0] },
+          { text: '_________________________\nRevisado por', alignment: 'center', fontSize: 7.5, margin: [0, 40, 0, 0] },
+          { text: '_________________________\nAprobado por', alignment: 'center', fontSize: 7.5, margin: [0, 40, 0, 0] },
+        ],
+      },
+    ];
+
+    const docDefinition: TDocumentDefinitions = {
+      pageSize: 'A4',
+      pageMargins: [40, 52, 40, 45],
+      header: {
+        margin: [40, 25, 40, 0],
+        stack: [
+          {
+            columns: [
+              { text: 'SISTEMA FINANCIERO CONTABLE', fontSize: 8.5, bold: true },
+              { text: `COMPROBANTE ${voucher.voucherNumber}`, fontSize: 10.5, bold: true, alignment: 'right' },
+            ],
+          },
+          {
+            canvas: [{ type: 'line', x1: 0, y1: 6, x2: 515, y2: 6, lineWidth: 0.8, lineColor: '#000000' }],
+          },
+        ],
+      },
+      footer: (currentPage: number, pageCount: number) => ({
+        margin: [40, 0, 40, 0],
+        columns: [
+          { text: `Generado por: ${userName}`, fontSize: 7, italics: true },
+          { text: `Página ${currentPage} de ${pageCount}`, alignment: 'right', fontSize: 7 },
+        ],
+      }),
+      content,
+      styles: {
+        tableHeader: { bold: true, fontSize: 8, color: 'black', fillColor: '#f3f3f3' },
+      },
+      defaultStyle: { font: 'Roboto', color: 'black' },
+    };
+
+    const fonts = {
+      Roboto: {
+        normal: path.join(process.cwd(), 'node_modules/pdfmake/fonts/Roboto/Roboto-Regular.ttf'),
+        bold: path.join(process.cwd(), 'node_modules/pdfmake/fonts/Roboto/Roboto-Medium.ttf'),
+        italics: path.join(process.cwd(), 'node_modules/pdfmake/fonts/Roboto/Roboto-Italic.ttf'),
+        bolditalics: path.join(process.cwd(), 'node_modules/pdfmake/fonts/Roboto/Roboto-MediumItalic.ttf'),
+      },
+    };
+    const printer = new PdfPrinter(fonts, VirtualFs, new URLResolver(VirtualFs));
+    return printer.createPdfKitDocument(docDefinition);
   }
 
   async create(
@@ -498,46 +652,182 @@ export class VouchersService {
     return report;
   }
 
-  // --- Plantillas de Asientos Automáticos (Puente para Cajas y Créditos) ---
-  async findAllTemplates(): Promise<AccountingOperationTemplate[]> {
-    return this.templateRepository.find({
+  // --- Plantillas de Asientos Automáticos (Motor Multi-línea para Cajas, Créditos y Ahorros) ---
+  async findAllTemplates(): Promise<OperationTemplateWithLines[]> {
+    const templates = await this.templateRepository.find({
       relations: ['voucherType', 'debitAccount', 'creditAccount'],
       order: { sourceModule: 'ASC', code: 'ASC' },
     });
+    if (templates.length === 0) return [];
+
+    const ids = templates.map((t) => t.id);
+    const lineRows = (await this.dataSource.query(
+      `
+      SELECT l.id, l.template_id, l.line_number, l.side, l.account_id,
+             a.code AS account_code, a.name AS account_name, a.currency_code AS account_currency,
+             l.amount_concept, l.percentage, l.analysis_concept_id,
+             ac.name AS analysis_concept_name, l.line_gloss
+      FROM contabilidad.accounting_operation_template_lines l
+      JOIN contabilidad.accounts a ON a.id = l.account_id
+      LEFT JOIN contabilidad.analysis_concepts ac ON ac.id = l.analysis_concept_id
+      WHERE l.deleted_at IS NULL AND l.template_id = ANY($1::uuid[])
+      ORDER BY l.template_id, l.line_number ASC
+      `,
+      [ids],
+    )) as Array<Record<string, unknown>>;
+
+    const linesByTemplate = new Map<string, OperationTemplateLineView[]>();
+    for (const row of lineRows) {
+      const tplId = String(row.template_id);
+      const list = linesByTemplate.get(tplId) ?? [];
+      list.push({
+        id: String(row.id),
+        lineNumber: Number(row.line_number),
+        side: row.side as 'DEBIT' | 'CREDIT',
+        accountId: String(row.account_id),
+        accountCode: String(row.account_code),
+        accountName: String(row.account_name),
+        accountCurrency: String(row.account_currency),
+        amountConcept: String(row.amount_concept),
+        percentage: Number(row.percentage),
+        analysisConceptId: row.analysis_concept_id ? String(row.analysis_concept_id) : null,
+        analysisConceptName: row.analysis_concept_name ? String(row.analysis_concept_name) : null,
+        lineGloss: row.line_gloss ? String(row.line_gloss) : null,
+      });
+      linesByTemplate.set(tplId, list);
+    }
+
+    return templates.map((t) => {
+      const lines = linesByTemplate.get(t.id) ?? [
+        {
+          id: `${t.id}-d`,
+          lineNumber: 1,
+          side: 'DEBIT' as const,
+          accountId: t.debitAccountId,
+          accountCode: t.debitAccount?.code || '',
+          accountName: t.debitAccount?.name || '',
+          accountCurrency: t.debitAccount?.currencyCode || 'BOB',
+          amountConcept: 'TOTAL',
+          percentage: 100,
+          analysisConceptId: null,
+          analysisConceptName: null,
+          lineGloss: null,
+        },
+        {
+          id: `${t.id}-c`,
+          lineNumber: 2,
+          side: 'CREDIT' as const,
+          accountId: t.creditAccountId,
+          accountCode: t.creditAccount?.code || '',
+          accountName: t.creditAccount?.name || '',
+          accountCurrency: t.creditAccount?.currencyCode || 'BOB',
+          amountConcept: 'TOTAL',
+          percentage: 100,
+          analysisConceptId: null,
+          analysisConceptName: null,
+          lineGloss: null,
+        },
+      ];
+      return Object.assign(t, { lines });
+    });
+  }
+
+  private async normalizeAndValidateTemplateLines(
+    dto: Pick<CreateOperationTemplateDto | UpdateOperationTemplateDto, 'lines' | 'debitAccountId' | 'creditAccountId'>,
+  ): Promise<{ lines: OperationTemplateLineDto[]; firstDebitId: string; firstCreditId: string }> {
+    let lines: OperationTemplateLineDto[] = [];
+    if (dto.lines && dto.lines.length > 0) {
+      lines = dto.lines;
+    } else if (dto.debitAccountId && dto.creditAccountId) {
+      lines = [
+        { side: 'DEBIT', accountId: dto.debitAccountId, amountConcept: 'TOTAL', percentage: 100 },
+        { side: 'CREDIT', accountId: dto.creditAccountId, amountConcept: 'TOTAL', percentage: 100 },
+      ];
+    }
+
+    if (lines.length < 2) {
+      throw new BadRequestException('La plantilla debe tener al menos 2 líneas (Debe y Haber).');
+    }
+
+    const hasDebit = lines.some((l) => l.side === 'DEBIT');
+    const hasCredit = lines.some((l) => l.side === 'CREDIT');
+    if (!hasDebit || !hasCredit) {
+      throw new BadRequestException('La plantilla debe incluir al menos una línea DEBIT y una CREDIT.');
+    }
+
+    for (const line of lines) {
+      await this.assertMovementAccount(line.accountId);
+    }
+
+    const firstDebit = lines.find((l) => l.side === 'DEBIT')!;
+    const firstCredit = lines.find((l) => l.side === 'CREDIT')!;
+    return { lines, firstDebitId: firstDebit.accountId, firstCreditId: firstCredit.accountId };
   }
 
   async createTemplate(
     dto: CreateOperationTemplateDto,
     currentUserId?: string,
     currentUserEmail?: string,
-  ): Promise<AccountingOperationTemplate> {
+  ): Promise<OperationTemplateWithLines> {
     const code = dto.code.trim().toUpperCase();
     const existing = await this.templateRepository.findOne({ where: { code } });
     if (existing) {
       throw new ConflictException(`Ya existe una plantilla con código "${code}"`);
     }
 
-    await this.assertMovementAccount(dto.debitAccountId);
-    await this.assertMovementAccount(dto.creditAccountId);
+    const { lines, firstDebitId, firstCreditId } = await this.normalizeAndValidateTemplateLines(dto);
+    const actor = currentUserEmail || currentUserId || null;
 
-    const saved = await this.templateRepository.save(
-      this.templateRepository.create({
+    const savedId = await this.dataSource.transaction(async (manager) => {
+      const entity = manager.create(AccountingOperationTemplate, {
         code,
         name: dto.name.trim(),
         sourceModule: dto.sourceModule,
+        currencyCode: (dto.currencyCode || 'BOB').toUpperCase(),
         voucherTypeId: dto.voucherTypeId,
-        debitAccountId: dto.debitAccountId,
-        creditAccountId: dto.creditAccountId,
+        debitAccountId: firstDebitId,
+        creditAccountId: firstCreditId,
         defaultGloss: dto.defaultGloss?.trim() || null,
         isActive: dto.isActive ?? true,
-        createdBy: currentUserEmail || currentUserId || null,
-      }),
-    );
+        createdBy: actor,
+      });
+      const saved = await manager.save(entity);
 
-    return this.templateRepository.findOneOrFail({
-      where: { id: saved.id },
-      relations: ['voucherType', 'debitAccount', 'creditAccount'],
+      for (let i = 0; i < lines.length; i++) {
+        const l = lines[i];
+        await manager.query(
+          `
+          INSERT INTO contabilidad.accounting_operation_template_lines
+            (template_id, line_number, side, account_id, amount_concept, percentage, analysis_concept_id, line_gloss, created_by)
+          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+          `,
+          [
+            saved.id,
+            i + 1,
+            l.side,
+            l.accountId,
+            l.amountConcept || 'TOTAL',
+            Number(l.percentage ?? 100),
+            l.analysisConceptId || null,
+            l.lineGloss?.trim() || null,
+            actor,
+          ],
+        );
+      }
+      return saved.id;
     });
+
+    if (currentUserId) {
+      await this.auditService.log({
+        userId: currentUserId,
+        action: AuditAction.CREATE,
+        resource: 'accounting_operation_templates',
+        metadata: { templateId: savedId, code, lineCount: lines.length },
+      });
+    }
+
+    const all = await this.findAllTemplates();
+    return all.find((t) => t.id === savedId)!;
   }
 
   async updateTemplate(
@@ -545,74 +835,187 @@ export class VouchersService {
     dto: UpdateOperationTemplateDto,
     currentUserId?: string,
     currentUserEmail?: string,
-  ): Promise<AccountingOperationTemplate> {
+  ): Promise<OperationTemplateWithLines> {
     const entity = await this.templateRepository.findOne({ where: { id } });
     if (!entity) throw new NotFoundException(`Plantilla "${id}" no encontrada`);
 
-    if (dto.debitAccountId) await this.assertMovementAccount(dto.debitAccountId);
-    if (dto.creditAccountId) await this.assertMovementAccount(dto.creditAccountId);
+    const actor = currentUserEmail || currentUserId || null;
+    const hasLinesUpdate = Boolean(dto.lines && dto.lines.length > 0) || Boolean(dto.debitAccountId && dto.creditAccountId);
+    const validated = hasLinesUpdate ? await this.normalizeAndValidateTemplateLines(dto) : null;
 
-    if (dto.name !== undefined) entity.name = dto.name.trim();
-    if (dto.sourceModule !== undefined) entity.sourceModule = dto.sourceModule;
-    if (dto.voucherTypeId !== undefined) entity.voucherTypeId = dto.voucherTypeId;
-    if (dto.debitAccountId !== undefined) entity.debitAccountId = dto.debitAccountId;
-    if (dto.creditAccountId !== undefined) entity.creditAccountId = dto.creditAccountId;
-    if (dto.defaultGloss !== undefined) entity.defaultGloss = dto.defaultGloss?.trim() || null;
-    if (dto.isActive !== undefined) entity.isActive = dto.isActive;
-    entity.updatedBy = currentUserEmail || currentUserId || null;
+    await this.dataSource.transaction(async (manager) => {
+      if (dto.name !== undefined) entity.name = dto.name.trim();
+      if (dto.sourceModule !== undefined) entity.sourceModule = dto.sourceModule;
+      if (dto.currencyCode !== undefined) entity.currencyCode = dto.currencyCode.toUpperCase();
+      if (dto.voucherTypeId !== undefined) entity.voucherTypeId = dto.voucherTypeId;
+      if (dto.defaultGloss !== undefined) entity.defaultGloss = dto.defaultGloss?.trim() || null;
+      if (dto.isActive !== undefined) entity.isActive = dto.isActive;
+      if (validated) {
+        entity.debitAccountId = validated.firstDebitId;
+        entity.creditAccountId = validated.firstCreditId;
+      }
+      entity.updatedBy = actor;
+      await manager.save(entity);
 
-    await this.templateRepository.save(entity);
-    return this.templateRepository.findOneOrFail({
-      where: { id },
-      relations: ['voucherType', 'debitAccount', 'creditAccount'],
+      if (validated) {
+        await manager.query(
+          `UPDATE contabilidad.accounting_operation_template_lines SET deleted_at = NOW(), deleted_by = $2 WHERE template_id = $1 AND deleted_at IS NULL`,
+          [id, actor],
+        );
+        for (let i = 0; i < validated.lines.length; i++) {
+          const l = validated.lines[i];
+          await manager.query(
+            `
+            INSERT INTO contabilidad.accounting_operation_template_lines
+              (template_id, line_number, side, account_id, amount_concept, percentage, analysis_concept_id, line_gloss, created_by)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            `,
+            [
+              id,
+              i + 1,
+              l.side,
+              l.accountId,
+              l.amountConcept || 'TOTAL',
+              Number(l.percentage ?? 100),
+              l.analysisConceptId || null,
+              l.lineGloss?.trim() || null,
+              actor,
+            ],
+          );
+        }
+      }
+    });
+
+    if (currentUserId) {
+      await this.auditService.log({
+        userId: currentUserId,
+        action: AuditAction.UPDATE,
+        resource: 'accounting_operation_templates',
+        metadata: { templateId: id, code: entity.code },
+      });
+    }
+
+    const all = await this.findAllTemplates();
+    return all.find((t) => t.id === id)!;
+  }
+
+  async deleteTemplate(id: string, currentUserId: string, currentUserEmail?: string): Promise<void> {
+    const entity = await this.templateRepository.findOne({ where: { id } });
+    if (!entity) throw new NotFoundException(`Plantilla "${id}" no encontrada`);
+
+    const actor = currentUserEmail || currentUserId;
+    await this.dataSource.transaction(async (manager) => {
+      await manager.query(
+        `UPDATE contabilidad.accounting_operation_template_lines SET deleted_at = NOW(), deleted_by = $2 WHERE template_id = $1 AND deleted_at IS NULL`,
+        [id, actor],
+      );
+      entity.deletedBy = actor;
+      await manager.save(entity);
+      await manager.softDelete(AccountingOperationTemplate, id);
+    });
+
+    await this.auditService.log({
+      userId: currentUserId,
+      action: AuditAction.DELETE,
+      resource: 'accounting_operation_templates',
+      metadata: { templateId: id, code: entity.code },
+    });
+  }
+
+  async executeTemplate(
+    id: string,
+    dto: ExecuteOperationTemplateDto,
+    currentUserId: string,
+    currentUserEmail?: string,
+  ): Promise<AccountingVoucher> {
+    const template = await this.templateRepository.findOne({ where: { id, isActive: true } });
+    if (!template) {
+      throw new NotFoundException(`Plantilla "${id}" no encontrada o inactiva`);
+    }
+
+    const totalAmount =
+      dto.amount ??
+      dto.amounts?.TOTAL ??
+      Object.values(dto.amounts || {}).reduce((acc, v) => acc + Number(v || 0), 0);
+
+    if (!totalAmount || totalAmount <= 0) {
+      throw new BadRequestException('Debe especificar un importe válido mayor a cero.');
+    }
+
+    return this.postFromOperationTemplate({
+      templateCode: template.code,
+      accountingDate: dto.accountingDate,
+      amountBob: totalAmount,
+      amounts: dto.amounts,
+      exchangeRate: dto.exchangeRate,
+      branchId: dto.branchId,
+      beneficiary: dto.beneficiary,
+      referenceDocument: dto.referenceDocument,
+      gloss: dto.gloss,
+      analysisConceptId: dto.analysisConceptId,
+      postImmediately: dto.postImmediately,
+      currentUserId,
+      currentUserEmail,
     });
   }
 
   async postFromOperationTemplate(input: AutoPostFromTemplateInput): Promise<AccountingVoucher> {
-    const template = await this.templateRepository.findOne({
-      where: { code: input.templateCode.trim().toUpperCase(), isActive: true },
-    });
+    const allTemplates = await this.findAllTemplates();
+    const template = allTemplates.find(
+      (t) => t.code === input.templateCode.trim().toUpperCase() && t.isActive,
+    );
     if (!template) {
       throw new NotFoundException(
         `Plantilla contable automática "${input.templateCode}" no encontrada o inactiva`,
       );
     }
 
-    const amountBob = Number(input.amountBob.toFixed(2));
-    const amountUsd = Number((amountBob / input.exchangeRate).toFixed(2));
     const gloss = input.gloss || template.defaultGloss || template.name;
+    const currency = (template.currencyCode || 'BOB').toUpperCase();
+    const tc = Number(input.exchangeRate || 6.96);
+
+    const voucherLines: CreateVoucherLineDto[] = template.lines
+      .map((tplLine) => {
+        const conceptKey = tplLine.amountConcept || 'TOTAL';
+        const rawBase = input.amounts?.[conceptKey] ?? input.amounts?.TOTAL ?? input.amountBob;
+        const lineAmount = Number(((Number(rawBase || 0) * Number(tplLine.percentage || 100)) / 100).toFixed(2));
+        if (lineAmount <= 0) return null;
+
+        const amountBob = currency === 'USD' ? Number((lineAmount * tc).toFixed(2)) : lineAmount;
+        const amountUsd = currency === 'USD' ? lineAmount : Number((lineAmount / tc).toFixed(2));
+        const isDebit = tplLine.side === 'DEBIT';
+
+        return {
+          accountId: tplLine.accountId,
+          analysisConceptId: tplLine.analysisConceptId ?? input.analysisConceptId ?? null,
+          gloss: tplLine.lineGloss || gloss,
+          reference: input.referenceDocument ?? null,
+          debitBob: isDebit ? amountBob : 0,
+          creditBob: isDebit ? 0 : amountBob,
+          debitUsd: isDebit ? amountUsd : 0,
+          creditUsd: isDebit ? 0 : amountUsd,
+        } as CreateVoucherLineDto;
+      })
+      .filter((l): l is CreateVoucherLineDto => l !== null);
+
+    if (voucherLines.length < 2) {
+      throw new BadRequestException(
+        'La ejecución de la plantilla no generó al menos 2 líneas con importe mayor a cero.',
+      );
+    }
 
     return this.create(
       {
         voucherTypeId: template.voucherTypeId,
         branchId: input.branchId,
         accountingDate: input.accountingDate,
-        currencyCode: 'BOB',
-        exchangeRate: input.exchangeRate,
+        currencyCode: currency,
+        exchangeRate: tc,
         beneficiary: input.beneficiary,
         referenceDocument: input.referenceDocument,
         gloss,
-        postImmediately: true,
-        lines: [
-          {
-            accountId: template.debitAccountId,
-            gloss,
-            reference: input.referenceDocument,
-            debitBob: amountBob,
-            creditBob: 0,
-            debitUsd: amountUsd,
-            creditUsd: 0,
-          },
-          {
-            accountId: template.creditAccountId,
-            gloss,
-            reference: input.referenceDocument,
-            debitBob: 0,
-            creditBob: amountBob,
-            debitUsd: 0,
-            creditUsd: amountUsd,
-          },
-        ],
+        postImmediately: input.postImmediately ?? true,
+        lines: voucherLines,
       },
       input.currentUserId,
       input.currentUserEmail,
